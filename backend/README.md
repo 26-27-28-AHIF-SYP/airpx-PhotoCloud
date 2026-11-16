@@ -39,6 +39,8 @@ Do not commit `.env`. The default development API base URL is
 | `AUTH_TOKEN_LIFETIME` | Token lifetime as an ISO-8601 duration (default `PT8H`). |
 | `PHOTO_STORAGE_DIRECTORY` | Photo directory in the container (default `/var/lib/photocloud/photos`, backed by the `photo_data` volume). |
 | `PHOTO_MAX_BODY_SIZE` | Maximum request size (default `100M`; raise it for videos). |
+| `PHOTO_MAX_SIZE` | Maximum size of one uploaded photo (default `25M`). |
+| `PHOTO_PAGE_SIZE_MAX` | Maximum number of photos returned per page (default `100`). |
 
 Generate passwords with `openssl rand -hex 24`.
 
@@ -123,7 +125,7 @@ docker compose up -d --build
   There is no password-reset endpoint yet.
 
 Photo files are stored under `PHOTO_STORAGE_DIRECTORY` (Compose default
-`/var/lib/photocloud/photos`) and persist in the `picture-data` volume.
+`/var/lib/photocloud/photos`) and persist in the `photo_data` volume.
 `PHOTO_MAX_BODY_SIZE` controls Quarkus's maximum request size (default `100M`),
 `PHOTO_MAX_SIZE` the per-file limit (default `25M`), and `PHOTO_PAGE_SIZE_MAX`
 the list page-size cap (default `100`).

@@ -54,6 +54,9 @@ existing bootstrap account, set `AUTH_BOOTSTRAP_ROLE=ADMIN` in the untracked
 `.env` and recreate the app container. Setting it back to `USER` removes that
 account's admin role at the next startup. Keep the bootstrap email stable; do
 not use bootstrap credentials as ordinary production credentials.
+**Bootstrap user:** it is created at startup when neither the configured
+username nor email already exists. Existing accounts are left unchanged and
+logged; credentials are never reset by bootstrap.
 
 ## Hosting on a server (Tailscale)
 

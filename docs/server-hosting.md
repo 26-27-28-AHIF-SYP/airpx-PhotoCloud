@@ -25,6 +25,17 @@ Validate the Compose configuration and start the stack from the repository root:
 
 ```sh
 docker compose --env-file backend/.env -f backend/docker-compose.yml config
+On the server, clone this repository and create `backend/.env` from
+`backend/.env.example`. Set strong, unique values for the database passwords
+and bootstrap password. Keep `POSTGRES_*` equal to the corresponding `DB_*`
+credentials, leave `DB_HOST=db`, and choose an unused localhost `APP_PORT`
+(8080 by default). `APP_PORT` is the only host port setting; the web service
+uses 8081. The compose file and updater read `backend/.env`; it is never
+overwritten by updates.
+
+Start the stack from the repository root:
+
+```sh
 docker compose --env-file backend/.env -f backend/docker-compose.yml up -d --build
 docker compose --env-file backend/.env -f backend/docker-compose.yml ps
 ```
@@ -42,6 +53,7 @@ publish the local web service with Tailscale Serve:
 
 ```sh
 sudo tailscale serve --bg http://127.0.0.1:8081
+sudo tailscale serve --bg 8081
 tailscale serve status
 ```
 
@@ -57,6 +69,7 @@ and current CLI details.
 After confirming the stack works, reboot the server. `restart: unless-stopped`
 restarts the containers when Docker starts; Docker itself must be enabled at
 boot as described above.
+After confirming the stack works, reboot the server:
 
 ```sh
 sudo reboot
@@ -188,3 +201,25 @@ healthy. The recorded app container should still be running and healthy, and
 `./deploy/verify.sh` should pass. Repair or revert the test commit on that
 branch, then confirm the next update succeeds. The failed commit is logged on
 each retry until the branch is repaired; the timer does not apply its image.
+`origin` branch every five minutes. It fetches first and exits without touching
+containers when there are no new commits. When updates are available, it
+fast-forward pulls, builds both images, then applies them. A failed fetch,
+pull, or build does not run `compose up`, so running containers remain in
+place. The updater reads (but never writes) `backend/.env`.
+
+Edit `deploy/airpx-update.service` before installing it. Replace `CHANGE_ME`
+with the Linux account that owns the checkout and replace both
+`/path/to/airpx-PhotoCloud` values with the absolute clone path. The account
+needs permission to read the checkout and run Docker. Copy the unit files and
+enable the timer:
+
+```sh
+sudo cp deploy/airpx-update.service deploy/airpx-update.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now airpx-update.timer
+systemctl list-timers airpx-update.timer
+```
+
+The timer starts two minutes after boot and repeats five minutes after each
+activation. Inspect a run with `sudo systemctl start airpx-update.service` and
+`journalctl -u airpx-update.service`.

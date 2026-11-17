@@ -10,7 +10,6 @@ Copy `.env.example` to `.env`, set local database and bootstrap credentials,
 then run from `backend/`:
 
 ```sh
-./mvnw package -DskipTests
 docker compose up -d --build
 docker compose logs -f app
 ```
@@ -21,12 +20,13 @@ from `src/main/resources/db/migration/`; Hibernate validates the resulting
 schema. Development mode instead uses an ephemeral PostgreSQL Dev Service and
 recreates its schema on startup.
 
-Re-run the Maven package command after backend source changes before rebuilding
-the image. The Dockerfile copies the already packaged `target/quarkus-app/`;
-`./mvnw test` alone does not refresh that runnable image input.
+The backend Dockerfile builds the Quarkus application inside a Maven build
+stage, so a fresh checkout only needs Docker Compose.
 
-Do not commit `.env`. The default development API base URL is
-`http://localhost:8080/api` (Android emulator: `http://10.0.2.2:8080/api`).
+Do not commit `.env`. The Compose web app is available at
+`http://127.0.0.1:8081`; its `/api` requests are proxied to the backend.
+Direct development API access defaults to `http://localhost:8080/api`
+(Android emulator: `http://10.0.2.2:8080/api`).
 
 ### Environment variables
 
@@ -38,6 +38,7 @@ Do not commit `.env`. The default development API base URL is
 | `AUTH_BOOTSTRAP_USERNAME`, `AUTH_BOOTSTRAP_EMAIL`, `AUTH_BOOTSTRAP_PASSWORD` | Bootstrap account created at startup. Leave empty to skip. |
 | `AUTH_BOOTSTRAP_ROLE` | Role assigned to the configured bootstrap account at startup: `USER` (default) or `ADMIN`. |
 | `AUTH_TOKEN_LIFETIME` | Token lifetime as an ISO-8601 duration (default `PT8H`). |
+| `CORS_ORIGINS` | Comma-separated list of exact browser origins allowed by the backend. |
 | `PHOTO_STORAGE_DIRECTORY` | Photo directory in the container (default `/var/lib/photocloud/photos`, backed by the `photo_data` volume). |
 | `PHOTO_MAX_BODY_SIZE` | Maximum request size (default `100M`; raise it for videos). |
 | `PHOTO_MAX_SIZE` | Maximum size of one uploaded photo (default `25M`). |
@@ -45,13 +46,14 @@ Do not commit `.env`. The default development API base URL is
 
 Generate passwords with `openssl rand -hex 24`.
 
-**Bootstrap account:** if the configured email does not exist, the account is
-created. If it already exists, its password and username are left unchanged,
-but its role is set to `AUTH_BOOTSTRAP_ROLE` on startup. To promote the existing
-bootstrap account, set `AUTH_BOOTSTRAP_ROLE=ADMIN` in the untracked `.env` and
-recreate the app container. Setting it back to `USER` removes that account's
-admin role at the next startup. Keep the bootstrap email stable; do not use
-bootstrap credentials as ordinary production credentials.
+**Bootstrap account:** if neither the configured email nor username exists, it
+is created. If the configured email already exists, its password and username
+are left unchanged, but its role is set to `AUTH_BOOTSTRAP_ROLE` on startup. If
+the username belongs to a different email, creation is skipped. To promote the
+existing bootstrap account, set `AUTH_BOOTSTRAP_ROLE=ADMIN` in the untracked
+`.env` and recreate the app container. Setting it back to `USER` removes that
+account's admin role at the next startup. Keep the bootstrap email stable; do
+not use bootstrap credentials as ordinary production credentials.
 
 ## Hosting on a server (Tailscale)
 
@@ -71,50 +73,34 @@ the internet. Only devices on your tailnet can reach it.
      # no ports: block
    ```
 
-2. **Build the jar.** The server does not need Java; build in Docker:
-
-   ```sh
-   cd backend
-   docker run --rm -v "$PWD":/build -v ~/.m2:/root/.m2 -w /build \
-     maven:3-eclipse-temurin-21 mvn package -DskipTests
-   sudo chown -R $USER:$USER target
-   ```
-
-3. **Start the stack:**
+2. **Start the stack:**
 
    ```sh
    docker compose up -d --build
    docker compose logs -f app   # wait for "started"
    ```
 
-4. **Install Tailscale** on the server and run `sudo tailscale up`. In the
+3. **Install Tailscale** on the server and run `sudo tailscale up`. In the
    Tailscale admin console under DNS, enable **MagicDNS** and **HTTPS
    Certificates**.
 
-5. **Publish inside the tailnet:**
+4. **Publish inside the tailnet:**
 
    ```sh
-   sudo tailscale serve --bg 8080   # use your APP_PORT
+   sudo tailscale serve --bg http://127.0.0.1:8081
    tailscale serve status           # prints https://<server>.<tailnet>.ts.net
    ```
 
    Do not use `tailscale funnel`; it makes the server public.
 
-6. **Phones:** install Tailscale, sign in to the same account, and enter
+5. **Phones:** install Tailscale, sign in to the same account, and enter
    `https://<server>.<tailnet>.ts.net` as the server URL. Plain `http://` is
    rejected by iOS and blocked by default on Android, so use the HTTPS address.
 
 Check it: open `https://<server>.<tailnet>.ts.net/api` on a phone.
 
-### Updating the server
-
-```sh
-git pull
-cd backend
-docker run --rm -v "$PWD":/build -v ~/.m2:/root/.m2 -w /build \
-  maven:3-eclipse-temurin-21 mvn package -DskipTests
-docker compose up -d --build
-```
+Server installation, Tailscale HTTPS, reboot checks, and the automatic update
+timer are documented in [`../docs/server-hosting.md`](../docs/server-hosting.md).
 
 ### Operations
 
@@ -139,12 +125,20 @@ the list page-size cap (default `100`).
 ## Endpoints
 
 - `GET /api` — health response.
-- `GET /api/albums` — authenticated list of albums owned by the current account.
+- `GET /api/albums` — authenticated list of owned albums and albums shared
+  with read permission.
 - `POST /api/albums` — create an album with `{ "name": "..." }`.
-- `DELETE /api/albums/{albumId}` — delete an owned album. Pass
+- `PUT /api/albums/{albumId}` — rename an album when owned or granted rename
+  permission.
+- `POST /api/albums/{albumId}/pictures/{pictureId}` and
+  `DELETE /api/albums/{albumId}/pictures/{pictureId}` — add or remove a
+  picture owned by the current account when owned or granted add permission.
+- `DELETE /api/albums/{albumId}` — delete an album when owned or granted delete
+  permission. The owner can pass
   `?moveToAlbumId=<id>` to move its pictures to another owned album; without
-  that parameter, pictures are permanently deleted from the server and removed
-  from every album.
+  that parameter, the owner's pictures in the album are permanently deleted
+  from the server and removed from every album. Collaborators cannot move
+  pictures or delete the owner's stored pictures.
 - `POST /api/auth/login` — authenticate with email and password; returns a
   bearer token, account identity, and role.
 - `POST /api/auth/register` — register an account with the `USER` role.

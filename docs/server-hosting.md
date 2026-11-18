@@ -33,9 +33,14 @@ credentials, leave `DB_HOST=db`, and choose an unused localhost `APP_PORT`
 uses 8081. The compose file and updater read `backend/.env`; it is never
 overwritten by updates.
 
-Start the stack from the repository root:
+For deployment, keep the checkout on `main` (or the chosen deployment branch)
+with a matching `origin/<branch>`; the updater follows the branch currently
+checked out.
+
+Validate the Compose configuration and start the stack from the repository root:
 
 ```sh
+docker compose --env-file backend/.env -f backend/docker-compose.yml config
 docker compose --env-file backend/.env -f backend/docker-compose.yml up -d --build
 docker compose --env-file backend/.env -f backend/docker-compose.yml ps
 ```
@@ -208,10 +213,10 @@ pull, or build does not run `compose up`, so running containers remain in
 place. The updater reads (but never writes) `backend/.env`.
 
 Edit `deploy/airpx-update.service` before installing it. Replace `CHANGE_ME`
-with the Linux account that owns the checkout and replace both
-`/path/to/airpx-PhotoCloud` values with the absolute clone path. The account
-needs permission to read the checkout and run Docker. Copy the unit files and
-enable the timer:
+with the Linux account that owns the checkout and replace both occurrences of
+`/opt/airpx-photocloud` with the absolute clone path. The account needs
+permission to read the checkout and run Docker; the unit adds the `docker`
+supplementary group. Copy the unit files and enable the timer:
 
 ```sh
 sudo cp deploy/airpx-update.service deploy/airpx-update.timer /etc/systemd/system/
@@ -220,6 +225,31 @@ sudo systemctl enable --now airpx-update.timer
 systemctl list-timers airpx-update.timer
 ```
 
-The timer starts two minutes after boot and repeats five minutes after each
+The timer starts one minute after boot and repeats two minutes after each
 activation. Inspect a run with `sudo systemctl start airpx-update.service` and
-`journalctl -u airpx-update.service`.
+`journalctl -u airpx-update.service -o short-iso`.
+
+## Rollback and troubleshooting
+
+For an application regression, revert the bad change on the tracked branch and
+push the revert; the updater will build and apply it. For an urgent server-only
+rollback, stop the timer, check out the last known-good commit, build and start
+that version. Once the deployment branch is repaired, switch back to it and
+re-enable the timer:
+
+```sh
+sudo systemctl stop airpx-update.timer
+git -C /opt/airpx-photocloud checkout --detach <known-good-commit>
+docker compose --env-file /opt/airpx-photocloud/backend/.env -f /opt/airpx-photocloud/backend/docker-compose.yml up -d --build
+git -C /opt/airpx-photocloud switch main
+sudo systemctl enable --now airpx-update.timer
+```
+
+If containers are unhealthy, inspect
+`docker compose --env-file backend/.env -f backend/docker-compose.yml ps` and
+`docker compose --env-file backend/.env -f backend/docker-compose.yml logs --tail=200 app web db`.
+If updates are rejected, check the service journal, then resolve any dirty
+files or branch divergence in the checkout. If the web page loads but API
+requests fail, check app health and that Nginx can resolve the `app` service.
+If the tailnet URL is unavailable, check `tailscale status`,
+`tailscale serve status`, and that Funnel is not enabled.

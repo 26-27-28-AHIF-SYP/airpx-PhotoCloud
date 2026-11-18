@@ -27,6 +27,8 @@ Ziel. Nach Änderungen an Vite-Umgebungsvariablen den Entwicklungsserver neu
 starten. Für Deployments muss die API unter der konfigurierten Adresse
 erreichbar sein. Bei einer API auf einer anderen Origin muss der Server
 Cross-Origin-Anfragen der Web-App erlauben.
+Das Nginx-Image für Deployments verwendet denselben relativen `/api`-Pfad und
+leitet Anfragen innerhalb des Compose-Netzwerks an das Backend weiter.
 
 ## Anmeldung und verfügbare Daten
 

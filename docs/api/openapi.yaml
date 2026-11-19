@@ -13,6 +13,22 @@ security:
   - bearerAuth: []
 
 paths:
+  /api:
+    get:
+      operationId: getApiStatus
+      summary: Check that the current API is responding
+      security: []
+      responses:
+        '200':
+          description: API is available.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: up }
+
   /api/auth/login:
     post:
       operationId: loginWithEmail
@@ -233,7 +249,7 @@ paths:
           multipart/form-data:
             schema:
               type: object
-              required: [file, filename, sha256, size, mimeType]
+              required: [file]
               properties:
                 file: { type: string, format: binary }
                 filename: { type: string }
@@ -271,6 +287,15 @@ paths:
             image/webp: {}
         '401': { $ref: '#/components/responses/ErrorResponse' }
         '404': { $ref: '#/components/responses/ErrorResponse' }
+    delete:
+      operationId: deleteOwnedPicture
+      summary: Permanently delete a picture owned by the authenticated account
+      description: Deleting a picture removes it from all albums and deletes the stored server file.
+      responses:
+        '204':
+          description: Picture deleted.
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '404': { $ref: '#/components/responses/ErrorResponse' }
   /api/pictures/{pictureId}/albums:
     put:
       operationId: updatePictureAlbumMembership
@@ -301,15 +326,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/OwnedPicture'
         '400': { $ref: '#/components/responses/ErrorResponse' }
-        '401': { $ref: '#/components/responses/ErrorResponse' }
-        '404': { $ref: '#/components/responses/ErrorResponse' }
-    delete:
-      operationId: deleteOwnedPicture
-      summary: Permanently delete a picture owned by the authenticated account
-      description: Deleting a picture removes it from all albums and deletes the stored server file.
-      responses:
-        '204':
-          description: Picture deleted.
         '401': { $ref: '#/components/responses/ErrorResponse' }
         '404': { $ref: '#/components/responses/ErrorResponse' }
   /api/v1/health:

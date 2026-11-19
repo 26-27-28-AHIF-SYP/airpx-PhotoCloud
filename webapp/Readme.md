@@ -42,12 +42,20 @@ verwendet denselben relativen `/api`-Pfad und leitet Anfragen innerhalb des
 Compose-Netzwerks an das Backend weiter.
 Vite proxies relative `/api` requests to `http://localhost:8080` during local
 development. The hosted Nginx container uses the same `/api` path and proxies
-it to the backend on the Compose network.
+it to the backend on the Compose network. Set `VITE_API_BASE_URL` in `.env` to
+override the default `/api` base URL.
 
-Die Übersicht zeigt zuletzt hinzugefügte Medien und neue Fotos aus geteilten
-Alben. Dabei wird jeweils das geteilte Album samt Absender angezeigt.
+The login calls `POST /api/auth/login` and keeps the bearer token in memory
+until logout or page refresh. The gallery calls `GET /api/pictures` and shows
+the default page of up to 20 results. The API currently returns metadata and
+the original-image route has no thumbnail variant, so gallery thumbnails
+remain mock images. Favorites, album membership, sharing, and admin data are
+also still mock data.
+
+Die Übersicht zeigt zuletzt hinzugefügte Medien. Geteilte Alben samt Absender
+werden weiterhin mit Mock-Daten angezeigt.
 Benachrichtigungen erscheinen beim Profil. „Teilen“ zeigt alle geteilten Alben;
-unter „Fotos“ ist die vollständige Galerie verfügbar. Verschachtelte Alben
+unter „Fotos“ ist die geladene Fotoseite verfügbar. Verschachtelte Alben
 filtern die Galerie auf das ausgewählte Album.
 
 ## Anmeldung und verfügbare Daten

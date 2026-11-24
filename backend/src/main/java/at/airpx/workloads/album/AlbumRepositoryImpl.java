@@ -1,5 +1,6 @@
 package at.airpx.workloads.album;
 
+import at.airpx.workloads.picture.Picture;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
@@ -20,6 +21,11 @@ public class AlbumRepositoryImpl implements AlbumRepository {
                 .createQuery("select a from Album a where a.owner.id = :ownerId order by a.createdAt, a.id", Album.class)
                 .setParameter("ownerId", ownerId)
                 .getResultList();
+    }
+
+    @Override
+    public Optional<Album> findById(long albumId) {
+        return Optional.ofNullable(entityManager.find(Album.class, albumId));
     }
 
     @Override
@@ -46,6 +52,21 @@ public class AlbumRepositoryImpl implements AlbumRepository {
     }
 
     @Override
+    public List<Album> findVisibleTo(long accountId) {
+        return entityManager
+                .createQuery("""
+                        select distinct a from Album a
+                        left join a.permissions permission
+                        where a.owner.id = :account or (permission.account.id = :account and
+                          (permission.canRead = true or permission.canAdd = true or
+                           permission.canRename = true or permission.canDelete = true))
+                        order by a.createdAt desc
+                        """, Album.class)
+                .setParameter("account", accountId)
+                .getResultList();
+    }
+
+    @Override
     @Transactional
     public boolean movePicturesAndDeleteOwned(long albumId, long targetAlbumId, long ownerId) {
         Album source = findByIdAndOwner(albumId, ownerId).orElse(null);
@@ -65,6 +86,44 @@ public class AlbumRepositoryImpl implements AlbumRepository {
                 .executeUpdate();
         entityManager.remove(source);
         return true;
+    }
+
+    @Override
+    public boolean canRename(long albumId, long accountId) {
+        return hasPermission(albumId, accountId, "canRename");
+    }
+
+    @Override
+    public boolean canDelete(long albumId, long accountId) {
+        return hasPermission(albumId, accountId, "canDelete");
+    }
+
+    @Override
+    public boolean canAdd(long albumId, long accountId) {
+        return hasPermission(albumId, accountId, "canAdd");
+    }
+
+    private boolean hasPermission(long albumId, long accountId, String permission) {
+        Long count = entityManager
+                .createQuery(
+                        "select count(a) from Album a left join a.permissions p "
+                                + "where a.id = :album and (a.owner.id = :account or (p.account.id = :account and p."
+                                + permission + " = true))",
+                        Long.class)
+                .setParameter("album", albumId)
+                .setParameter("account", accountId)
+                .getSingleResult();
+        return count > 0;
+    }
+
+    @Override
+    public Optional<Picture> findPictureOwnedBy(long pictureId, long ownerId) {
+        return entityManager
+                .createQuery("select p from Picture p where p.id = :picture and p.owner.id = :owner", Picture.class)
+                .setParameter("picture", pictureId)
+                .setParameter("owner", ownerId)
+                .getResultStream()
+                .findFirst();
     }
 
     @Override

@@ -2,12 +2,11 @@ package at.airpx.workloads.album;
 
 import at.airpx.model.album.AlbumDTO;
 import at.airpx.workloads.account.AccountRepository;
+import at.airpx.workloads.picture.PictureService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import java.util.List;
 import java.util.Optional;
-import java.time.LocalDateTime;
-import at.airpx.workloads.picture.PictureService;
 
 @ApplicationScoped
 public class AlbumServiceImpl implements AlbumService {
@@ -28,26 +27,38 @@ public class AlbumServiceImpl implements AlbumService {
     }
 
     @Override
-    public List<AlbumDTO> findAllAlbums(long ownerId) {
-        return albumRepository.findAllAlbums(ownerId).stream().map(albumMapper::toDTO).toList();
+    public List<AlbumDTO> findAllAlbums(long accountId) {
+        return albumRepository.findVisibleTo(accountId).stream()
+                .map(albumMapper::toDTO)
+                .toList();
     }
 
     @Transactional
     @Override
     public Optional<AlbumDTO> createAlbum(long ownerId, String name) {
         return accounts.findById(ownerId).map(owner -> {
-            Album album = new Album();
-            album.setName(name.strip());
-            album.setCreatedAt(LocalDateTime.now());
-            album.setOwner(owner);
+            Album album = new Album(name.strip(), owner);
             albumRepository.persist(album);
             return albumMapper.toDTO(album);
         });
     }
 
+    @Transactional
+    @Override
+    public AlbumDTO rename(long accountId, long albumId, String name) {
+        if (!albumRepository.canRename(albumId, accountId)) throw new AlbumNotFoundException();
+        Album album = albumRepository.findById(albumId).orElseThrow(AlbumNotFoundException::new);
+        album.setName(name.strip());
+        return albumMapper.toDTO(album);
+    }
+
     @Override
     public boolean deleteAlbum(long ownerId, long albumId, Long moveToAlbumId) {
-        if (albumRepository.findByIdAndOwner(albumId, ownerId).isEmpty()) return false;
+        if (!albumRepository.canDelete(albumId, ownerId)
+                || albumRepository.findByIdAndOwner(albumId, ownerId).isEmpty()) {
+            return false;
+        }
+
         if (moveToAlbumId != null) {
             if (moveToAlbumId == albumId
                     || albumRepository.findByIdAndOwner(moveToAlbumId, ownerId).isEmpty()) {
@@ -59,5 +70,25 @@ public class AlbumServiceImpl implements AlbumService {
         List<Long> pictureIds = albumRepository.findPictureIdsByAlbumIdAndOwner(albumId, ownerId);
         pictures.deleteOwned(ownerId, pictureIds);
         return albumRepository.deleteOwned(albumId, ownerId);
+    }
+
+    @Transactional
+    @Override
+    public void addPicture(long accountId, long albumId, long pictureId) {
+        if (!albumRepository.canAdd(albumId, accountId)) throw new AlbumNotFoundException();
+        Album album = albumRepository.findById(albumId).orElseThrow(AlbumNotFoundException::new);
+        var picture =
+                albumRepository.findPictureOwnedBy(pictureId, accountId).orElseThrow(PictureNotFoundException::new);
+        album.addPicture(picture);
+    }
+
+    @Transactional
+    @Override
+    public void removePicture(long accountId, long albumId, long pictureId) {
+        if (!albumRepository.canAdd(albumId, accountId)) throw new AlbumNotFoundException();
+        Album album = albumRepository.findById(albumId).orElseThrow(AlbumNotFoundException::new);
+        var picture =
+                albumRepository.findPictureOwnedBy(pictureId, accountId).orElseThrow(PictureNotFoundException::new);
+        album.removePicture(picture);
     }
 }

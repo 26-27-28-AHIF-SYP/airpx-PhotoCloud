@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -95,6 +96,11 @@ class AuthServiceImplTest {
         private int persisted;
 
         @Override
+        public List<Account> findAll() {
+            return List.copyOf(byEmail.values());
+        }
+
+        @Override
         public Optional<Account> findByEmail(String email) {
             return Optional.ofNullable(byEmail.get(email));
         }
@@ -107,6 +113,22 @@ class AuthServiceImplTest {
         @Override
         public Optional<Account> findById(long id) {
             return Optional.empty();
+        }
+
+        @Override
+        public long countByRole(AccountRole role) {
+            return byEmail.values().stream().filter(account -> account.getRole() == role).count();
+        }
+
+        @Override
+        public boolean hasRelatedData(long accountId) {
+            return false;
+        }
+
+        @Override
+        public void delete(Account account) {
+            byEmail.remove(account.getEmail(), account);
+            byUsername.remove(account.getUsername(), account);
         }
 
         @Override

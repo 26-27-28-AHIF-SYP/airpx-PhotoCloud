@@ -23,6 +23,7 @@ class AuthServiceImplTest {
 
         assertEquals(1, accounts.persisted);
         assertEquals("hashed:bootstrap-password", accounts.byEmail.get(EMAIL).getPasswordHash());
+        assertEquals(AccountRole.ADMIN, accounts.byEmail.get(EMAIL).getRole());
     }
 
     @Test
@@ -33,6 +34,7 @@ class AuthServiceImplTest {
 
         assertEquals(0, accounts.persisted);
         assertEquals("other-user", accounts.byEmail.get(EMAIL).getUsername());
+        assertEquals(AccountRole.ADMIN, accounts.byEmail.get(EMAIL).getRole());
     }
 
     @Test
@@ -78,7 +80,13 @@ class AuthServiceImplTest {
             }
         };
         return new AuthServiceImpl(
-                accounts, hasher, Optional.of(USERNAME), Optional.of(EMAIL), Optional.of(PASSWORD), Duration.ofHours(8));
+                accounts,
+                hasher,
+                Optional.of(USERNAME),
+                Optional.of(EMAIL),
+                Optional.of(PASSWORD),
+                AccountRole.ADMIN,
+                Duration.ofHours(8));
     }
 
     private static final class InMemoryAccounts implements AccountRepository {

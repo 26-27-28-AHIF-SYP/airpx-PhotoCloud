@@ -171,7 +171,6 @@ class AlbumResourceTest {
                 .then()
                 .statusCode(200)
                 .body("find { it.id == %d }.name".formatted(albumId), equalTo("Holiday"));
-
         given().auth()
                 .oauth2(owner)
                 .contentType("application/json")
@@ -180,7 +179,6 @@ class AlbumResourceTest {
                 .then()
                 .statusCode(200)
                 .body("name", equalTo("Summer trip"));
-
         given().auth()
                 .oauth2(newUserToken())
                 .contentType("application/json")
@@ -188,7 +186,6 @@ class AlbumResourceTest {
                 .put("/api/albums/" + albumId)
                 .then()
                 .statusCode(404);
-
         given().auth().oauth2(owner).delete("/api/albums/" + albumId).then().statusCode(204);
         given().auth()
                 .oauth2(owner)

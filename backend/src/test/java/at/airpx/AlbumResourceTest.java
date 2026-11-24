@@ -5,6 +5,10 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.nullValue;
 
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.not;
+
 import at.airpx.workloads.account.AccountRepository;
 import at.airpx.workloads.album.AlbumPermission;
 import at.airpx.workloads.album.AlbumRepository;
@@ -347,6 +351,100 @@ class AlbumResourceTest {
                 .then()
                 .statusCode(200)
                 .body("find { it.id == %d }".formatted(deleteAlbum), nullValue());
+        given().auth()
+                .oauth2(collaborator.token())
+                .get("/api/pictures")
+                .then()
+                .statusCode(200)
+                .body("find { it.id == %d }.sha256".formatted(pictureId), equalTo(hash));
+    }
+
+    @Test
+    void collaboratorAccessFollowsEachPermissionAndAlbumDeletionRemovesDependents() throws Exception {
+        String owner = token("test@example.com", "correct horse battery staple");
+        TestUser collaborator = newUser();
+        TestUser extraCollaborator = newUser();
+        long readableAlbum = createAlbum(owner, "Readable");
+        long addAlbum = createAlbum(owner, "Addable");
+        long renameAlbum = createAlbum(owner, "Renameable");
+        long deleteAlbum = createAlbum(owner, "Deletable");
+        grant(readableAlbum, collaborator.email(), true, false, false, false);
+        grant(addAlbum, collaborator.email(), false, true, false, false);
+        grant(renameAlbum, collaborator.email(), false, false, false, true);
+        grant(deleteAlbum, collaborator.email(), false, false, true, false);
+        grant(deleteAlbum, extraCollaborator.email(), true, false, false, false);
+        QuarkusTransaction.requiringNew().run(() -> {
+            var album = albumRepository.findById(deleteAlbum).orElseThrow();
+            entityManager.persist(
+                    new at.airpx.workloads.album.AlbumShareLink(album, "test-share-" + UUID.randomUUID(), null, null));
+        });
+
+        given().auth()
+                .oauth2(collaborator.token())
+                .get("/api/albums")
+                .then()
+                .statusCode(200)
+                .body("id", hasItem((int) readableAlbum))
+                .body("id", not(hasItems((int) addAlbum, (int) renameAlbum, (int) deleteAlbum)));
+
+        given().auth()
+                .oauth2(collaborator.token())
+                .contentType("application/json")
+                .body("{\"name\":\"Renamed by collaborator\"}")
+                .put("/api/albums/" + renameAlbum)
+                .then()
+                .statusCode(200);
+        given().auth()
+                .oauth2(collaborator.token())
+                .contentType("application/json")
+                .body("{\"name\":\"No permission\"}")
+                .put("/api/albums/" + readableAlbum)
+                .then()
+                .statusCode(404);
+
+        byte[] bytes = png();
+        String hash = sha256(bytes);
+        int pictureId = given().auth()
+                .oauth2(collaborator.token())
+                .multiPart("file", "collaborator.png", bytes, "image/png")
+                .multiPart("filename", "collaborator.png")
+                .multiPart("sha256", hash)
+                .multiPart("size", String.valueOf(bytes.length))
+                .multiPart("mimeType", "image/png")
+                .post("/api/pictures")
+                .then()
+                .statusCode(201)
+                .extract()
+                .jsonPath()
+                .getInt("id");
+        given().auth()
+                .oauth2(collaborator.token())
+                .post("/api/albums/%d/pictures/%d".formatted(addAlbum, pictureId))
+                .then()
+                .statusCode(204);
+        given().auth()
+                .oauth2(collaborator.token())
+                .delete("/api/albums/%d/pictures/%d".formatted(addAlbum, pictureId))
+                .then()
+                .statusCode(204);
+        given().auth()
+                .oauth2(collaborator.token())
+                .post("/api/albums/%d/pictures/%d".formatted(readableAlbum, pictureId))
+                .then()
+                .statusCode(404);
+
+        given().auth()
+                .oauth2(collaborator.token())
+                .delete("/api/albums/" + readableAlbum)
+                .then()
+                .statusCode(404);
+        given().auth()
+                .oauth2(collaborator.token())
+                .delete("/api/albums/" + deleteAlbum)
+                .then()
+                .statusCode(204);
+        given().auth().oauth2(owner).get("/api/albums").then().statusCode(200).body("id", not(hasItems((int)
+                deleteAlbum)));
         given().auth()
                 .oauth2(collaborator.token())
                 .get("/api/pictures")

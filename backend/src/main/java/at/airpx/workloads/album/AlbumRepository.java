@@ -27,5 +27,7 @@ public interface AlbumRepository {
 
     Optional<Picture> findPictureOwnedBy(long pictureId, long ownerId);
 
+    boolean deleteById(long albumId);
+
     void persist(Album album);
 }

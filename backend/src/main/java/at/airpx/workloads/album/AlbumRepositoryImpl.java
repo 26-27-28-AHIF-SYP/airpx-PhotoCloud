@@ -83,8 +83,7 @@ public class AlbumRepositoryImpl implements AlbumRepository {
                 .setParameter("targetAlbumId", targetAlbumId)
                 .setParameter("sourceAlbumId", albumId)
                 .executeUpdate();
-        entityManager.remove(source);
-        return true;
+        return deleteById(albumId);
     }
 
     @Override
@@ -128,8 +127,25 @@ public class AlbumRepositoryImpl implements AlbumRepository {
     @Override
     @Transactional
     public boolean deleteOwned(long albumId, long ownerId) {
-        Album album = findByIdAndOwner(albumId, ownerId).orElse(null);
+        if (findByIdAndOwner(albumId, ownerId).isEmpty()) return false;
+        return deleteById(albumId);
+    }
+
+    @Override
+    @Transactional
+    public boolean deleteById(long albumId) {
+        Album album = entityManager.find(Album.class, albumId);
         if (album == null) return false;
+        entityManager.flush();
+        entityManager
+                .createQuery("delete from AlbumPermission p where p.album.id = :albumId")
+                .setParameter("albumId", album.getId())
+                .executeUpdate();
+        entityManager
+                .createQuery("delete from AlbumShareLink s where s.album.id = :albumId")
+                .setParameter("albumId", album.getId())
+                .executeUpdate();
+        entityManager.flush();
         entityManager.remove(album);
         return true;
     }

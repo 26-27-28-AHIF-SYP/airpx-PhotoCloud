@@ -54,17 +54,22 @@ public class AlbumServiceImpl implements AlbumService {
 
     @Override
     public boolean deleteAlbum(long ownerId, long albumId, Long moveToAlbumId) {
-        if (!albumRepository.canDelete(albumId, ownerId)
-                || albumRepository.findByIdAndOwner(albumId, ownerId).isEmpty()) {
-            return false;
-        }
+        Album album = albumRepository.findById(albumId).orElse(null);
+        if (album == null || !albumRepository.canDelete(albumId, ownerId)) return false;
 
         if (moveToAlbumId != null) {
+            if (!album.getOwner().getId().equals(ownerId)) {
+                throw new IllegalArgumentException("only the album owner can move its pictures");
+            }
             if (moveToAlbumId == albumId
                     || albumRepository.findByIdAndOwner(moveToAlbumId, ownerId).isEmpty()) {
                 throw new IllegalArgumentException("move target must be another album owned by this account");
             }
             return albumRepository.movePicturesAndDeleteOwned(albumId, moveToAlbumId, ownerId);
+        }
+
+        if (!album.getOwner().getId().equals(ownerId)) {
+            return albumRepository.deleteById(albumId);
         }
 
         List<Long> pictureIds = albumRepository.findPictureIdsByAlbumIdAndOwner(albumId, ownerId);

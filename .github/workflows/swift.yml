@@ -16,6 +16,9 @@ jobs:
       - name: Test PhotoCloudSync package
         working-directory: iosApp/PhotoCloudSync
         run: swift test -v
+      - name: Test iOS app package
+        working-directory: iosApp/airpix
+        run: xcodebuild test -scheme airpix-Package -destination 'platform=iOS Simulator,name=iPhone 17'
       - name: Install xtool
         run: brew install xtool-org/tap/xtool
       - name: Verify iOS SDK

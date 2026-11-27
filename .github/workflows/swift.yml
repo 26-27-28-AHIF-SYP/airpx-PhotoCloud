@@ -9,10 +9,13 @@ permissions:
 
 jobs:
   build:
-    name: Build iOS app
+    name: Test Swift package and build iOS app
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
+      - name: Test PhotoCloudSync package
+        working-directory: iosApp/PhotoCloudSync
+        run: swift test -v
       - name: Install xtool
         run: brew install xtool-org/tap/xtool
       - name: Verify iOS SDK

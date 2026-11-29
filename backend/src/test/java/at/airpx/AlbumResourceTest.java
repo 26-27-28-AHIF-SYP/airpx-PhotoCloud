@@ -3,14 +3,12 @@ package at.airpx;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.Matchers.hasItems;
-import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 
 import at.airpx.workloads.account.AccountRepository;
 import at.airpx.workloads.album.AlbumPermission;
 import at.airpx.workloads.album.AlbumRepository;
+import at.airpx.workloads.album.AlbumShareLink;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
@@ -51,8 +49,7 @@ class AlbumResourceTest {
     }
 
     private TestUser newUser() {
-        String username =
-                "album" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        String username = "album" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         String email = username + "@example.com";
         given().contentType("application/json")
                 .body("{\"username\":\"" + username + "\",\"email\":\"" + email
@@ -71,9 +68,8 @@ class AlbumResourceTest {
             boolean canDelete,
             boolean canRename) {
         QuarkusTransaction.requiringNew().run(() -> {
-            var owner = accountRepository.findByEmail("test@example.com").orElseThrow();
             var collaborator = accountRepository.findByEmail(collaboratorEmail).orElseThrow();
-            var album = albumRepository.findByIdAndOwner(albumId, owner.getId()).orElseThrow();
+            var album = albumRepository.findById(albumId).orElseThrow();
             entityManager.persist(new AlbumPermission(collaborator, album, canRead, canAdd, canDelete, canRename));
         });
     }
@@ -94,11 +90,7 @@ class AlbumResourceTest {
     }
 
     private long uploadPicture(String token, Long albumId) {
-        byte[] randomData = UUID.randomUUID().toString().getBytes(StandardCharsets.UTF_8);
-        byte[] content = new byte[PNG_SIGNATURE.length + randomData.length];
-        System.arraycopy(PNG_SIGNATURE, 0, content, 0, PNG_SIGNATURE.length);
-        System.arraycopy(randomData, 0, content, PNG_SIGNATURE.length, randomData.length);
-
+        byte[] content = png();
         var request = given().auth()
                 .oauth2(token)
                 .multiPart("file", "album-photo.png", content, "image/png");
@@ -124,13 +116,32 @@ class AlbumResourceTest {
     }
 
     @Test
-    void albumEndpointRequiresAuthentication() {
+    void unauthenticatedRequestIsRejected() {
         given().when().get("/api/albums").then().statusCode(401);
+    }
+
+    @Test
+    void invalidTokenIsRejected() {
+        given().auth().oauth2("invalid").when().get("/api/albums").then().statusCode(401);
     }
 
     @Test
     void authenticatedAccountGetsAnEmptyAlbumList() {
         given().auth().oauth2(newUserToken())
+                .when()
+                .get("/api/albums")
+                .then()
+                .statusCode(200)
+                .body("$", empty());
+    }
+
+    @Test
+    void authenticatedUserDoesNotSeeAnotherUsersAlbums() {
+        String owner = newUserToken();
+        String viewer = newUserToken();
+        createAlbum(owner, "Private album");
+
+        given().auth().oauth2(viewer)
                 .when()
                 .get("/api/albums")
                 .then()
@@ -246,14 +257,14 @@ class AlbumResourceTest {
     }
 
     @Test
-    void collaboratorAccessFollowsEachPermissionAndAlbumDeletionRemovesDependents() throws Exception {
-        String owner = token("test@example.com", "correct horse battery staple");
+    void collaboratorPermissionsDoNotExposeAlbumMetadataAndAllowOnlyAuthorizedActions() throws Exception {
+        TestUser owner = newUser();
         TestUser collaborator = newUser();
         TestUser extraCollaborator = newUser();
-        long readableAlbum = createAlbum(owner, "Readable");
-        long addAlbum = createAlbum(owner, "Addable");
-        long renameAlbum = createAlbum(owner, "Renameable");
-        long deleteAlbum = createAlbum(owner, "Deletable");
+        long readableAlbum = createAlbum(owner.token(), "Readable");
+        long addAlbum = createAlbum(owner.token(), "Addable");
+        long renameAlbum = createAlbum(owner.token(), "Renameable");
+        long deleteAlbum = createAlbum(owner.token(), "Deletable");
         grant(readableAlbum, collaborator.email(), true, false, false, false);
         grant(addAlbum, collaborator.email(), false, true, false, false);
         grant(renameAlbum, collaborator.email(), false, false, false, true);
@@ -261,17 +272,14 @@ class AlbumResourceTest {
         grant(deleteAlbum, extraCollaborator.email(), true, false, false, false);
         QuarkusTransaction.requiringNew().run(() -> {
             var album = albumRepository.findById(deleteAlbum).orElseThrow();
-            entityManager.persist(
-                    new at.airpx.workloads.album.AlbumShareLink(album, "test-share-" + UUID.randomUUID(), null, null));
+            entityManager.persist(new AlbumShareLink(album, "test-share-" + UUID.randomUUID(), null, null));
         });
 
-        given().auth()
-                .oauth2(collaborator.token())
+        given().auth().oauth2(collaborator.token())
                 .get("/api/albums")
                 .then()
                 .statusCode(200)
-                .body("id", hasItem((int) readableAlbum))
-                .body("id", not(hasItems((int) addAlbum, (int) renameAlbum, (int) deleteAlbum)));
+                .body("$", empty());
 
         given().auth()
                 .oauth2(collaborator.token())
@@ -287,6 +295,13 @@ class AlbumResourceTest {
                 .put("/api/albums/" + readableAlbum)
                 .then()
                 .statusCode(404);
+
+        long sharedPictureId = uploadPicture(owner.token(), readableAlbum);
+        given().auth()
+                .oauth2(collaborator.token())
+                .get("/api/pictures/" + sharedPictureId)
+                .then()
+                .statusCode(200);
 
         byte[] bytes = png();
         String hash = sha256(bytes);
@@ -329,8 +344,12 @@ class AlbumResourceTest {
                 .delete("/api/albums/" + deleteAlbum)
                 .then()
                 .statusCode(204);
-        given().auth().oauth2(owner).get("/api/albums").then().statusCode(200).body("id", not(hasItems((int)
-                deleteAlbum)));
+        given().auth()
+                .oauth2(owner.token())
+                .get("/api/albums")
+                .then()
+                .statusCode(200)
+                .body("find { it.id == %d }".formatted(deleteAlbum), nullValue());
         given().auth()
                 .oauth2(collaborator.token())
                 .get("/api/pictures")

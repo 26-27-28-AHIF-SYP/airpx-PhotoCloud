@@ -16,9 +16,9 @@ public class AlbumRepositoryImpl implements AlbumRepository {
     }
 
     @Override
-    public List<Album> findAllAlbums(long ownerId) {
+    public List<Album> findByOwnerId(long ownerId) {
         return entityManager
-                .createQuery("select a from Album a where a.owner.id = :ownerId order by a.createdAt, a.id", Album.class)
+                .createQuery("select a from Album a where a.owner.id = :ownerId order by a.name", Album.class)
                 .setParameter("ownerId", ownerId)
                 .getResultList();
     }
@@ -48,20 +48,6 @@ public class AlbumRepositoryImpl implements AlbumRepository {
                         Long.class)
                 .setParameter("albumId", albumId)
                 .setParameter("ownerId", ownerId)
-                .getResultList();
-    }
-
-    @Override
-    public List<Album> findVisibleTo(long accountId) {
-        return entityManager
-                .createQuery("""
-                        select distinct a from Album a
-                        left join a.permissions permission
-                        where a.owner.id = :account or (permission.account.id = :account and
-                          permission.canRead = true)
-                        order by a.createdAt desc
-                        """, Album.class)
-                .setParameter("account", accountId)
                 .getResultList();
     }
 

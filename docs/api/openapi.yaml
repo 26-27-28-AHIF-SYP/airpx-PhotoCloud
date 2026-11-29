@@ -82,14 +82,40 @@ paths:
         '400': { $ref: '#/components/responses/ErrorResponse' }
         '401': { $ref: '#/components/responses/ErrorResponse' }
   /api/albums/{albumId}:
+    put:
+      operationId: renameAlbum
+      summary: Rename an album owned by the account or shared with rename permission
+      parameters:
+        - name: albumId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlbumRequest'
+      responses:
+        '200':
+          description: Album renamed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Album'
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '404': { $ref: '#/components/responses/ErrorResponse' }
     delete:
       operationId: deleteOwnedAlbum
-      summary: Delete an album owned by the authenticated account
+      summary: Delete an album the authenticated account is allowed to delete
       description: >
-        Without moveToAlbumId, permanently deletes all pictures in the album
-        from the server, including their links to other albums. With
-        moveToAlbumId, moves the pictures to another album owned by this
-        account before deleting the album.
+        For an album owner, omitting moveToAlbumId permanently deletes the
+        pictures in the album. With moveToAlbumId, pictures are moved to
+        another album owned by that account. A collaborator with delete
+        permission can delete the album, but cannot move its pictures.
       parameters:
         - name: albumId
           in: path
@@ -108,6 +134,39 @@ paths:
         '204':
           description: Album deleted.
         '400': { $ref: '#/components/responses/ErrorResponse' }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '404': { $ref: '#/components/responses/ErrorResponse' }
+  /api/albums/{albumId}/pictures/{pictureId}:
+    post:
+      operationId: addOwnedPictureToAlbum
+      summary: Add an owned picture to an album with add permission
+      parameters:
+        - name: albumId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+        - name: pictureId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '204': { description: Picture added to the album. }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '404': { $ref: '#/components/responses/ErrorResponse' }
+    delete:
+      operationId: removeOwnedPictureFromAlbum
+      summary: Remove an owned picture from an album with add permission
+      parameters:
+        - name: albumId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+        - name: pictureId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '204': { description: Picture removed from the album. }
         '401': { $ref: '#/components/responses/ErrorResponse' }
         '404': { $ref: '#/components/responses/ErrorResponse' }
   /api/admin/users:
@@ -330,9 +389,9 @@ paths:
                 file: { type: string, format: binary }
                 filename: { type: string }
                 capturedAt: { type: string, format: date-time, nullable: true }
-                sha256: { type: string, pattern: '^[a-fA-F0-9]{64}$' }
-                size: { type: integer, minimum: 0 }
-                mimeType: { type: string }
+                sha256: { type: string, pattern: '^[a-fA-F0-9]{64}$', description: Optional integrity check. }
+                size: { type: integer, minimum: 0, description: Optional integrity check. }
+                mimeType: { type: string, description: Optional content type check. }
                 albumId: { type: string, nullable: true }
       responses:
         '201':

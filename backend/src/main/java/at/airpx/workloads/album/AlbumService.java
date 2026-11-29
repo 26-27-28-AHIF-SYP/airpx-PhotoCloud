@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface AlbumService {
-    List<AlbumDTO> findAllAlbums(long ownerId);
+    List<AlbumDTO> findAlbums(long accountId);
 
     Optional<AlbumDTO> createAlbum(long ownerId, String name);
 

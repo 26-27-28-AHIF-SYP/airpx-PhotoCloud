@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface AlbumRepository {
-    List<Album> findAllAlbums(long ownerId);
+    List<Album> findByOwnerId(long ownerId);
 
     Optional<Album> findByIdAndOwner(long albumId, long ownerId);
 
@@ -16,8 +16,6 @@ public interface AlbumRepository {
     boolean deleteOwned(long albumId, long ownerId);
 
     Optional<Album> findById(long albumId);
-
-    List<Album> findVisibleTo(long accountId);
 
     boolean canRename(long albumId, long accountId);
 

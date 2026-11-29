@@ -27,8 +27,8 @@ public class AlbumServiceImpl implements AlbumService {
     }
 
     @Override
-    public List<AlbumDTO> findAllAlbums(long accountId) {
-        return albumRepository.findVisibleTo(accountId).stream()
+    public List<AlbumDTO> findAlbums(long accountId) {
+        return albumRepository.findByOwnerId(accountId).stream()
                 .map(albumMapper::toDTO)
                 .toList();
     }

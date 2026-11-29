@@ -37,7 +37,7 @@ public class AlbumResource {
 
     @GET
     public Response getAlbums(@Context SecurityContext security) {
-        return Response.ok(albumService.findAllAlbums(accountId(security))).build();
+        return Response.ok(albumService.findAlbums(accountId(security))).build();
     }
 
     @POST

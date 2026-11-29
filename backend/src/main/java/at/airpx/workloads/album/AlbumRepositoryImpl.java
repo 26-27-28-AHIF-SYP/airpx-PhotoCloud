@@ -15,8 +15,10 @@ public class AlbumRepositoryImpl implements AlbumRepository {
     }
 
     @Override
-    public List<Album> findAllAlbums() {
-        return entityManager.createQuery("select a from Album a", Album.class).getResultList();
+    public List<Album> findByOwnerId(long ownerId) {
+        return entityManager.createQuery("select a from Album a where a.owner.id = :ownerId order by a.name", Album.class)
+                .setParameter("ownerId", ownerId)
+                .getResultList();
     }
 
     @Override

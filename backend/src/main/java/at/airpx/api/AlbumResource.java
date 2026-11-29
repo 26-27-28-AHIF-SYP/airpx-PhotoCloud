@@ -6,6 +6,8 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.SecurityContext;
 
 @Path("/api/albums")
 @Produces(MediaType.APPLICATION_JSON)
@@ -18,7 +20,7 @@ public class AlbumResource {
     }
 
     @GET
-    public Response getAlbums() {
-        return Response.ok(albumService.findAllAlbums()).build();
+    public Response getAlbums(@Context SecurityContext security) {
+        return Response.ok(albumService.findAlbums(Long.parseLong(security.getUserPrincipal().getName()))).build();
     }
 }

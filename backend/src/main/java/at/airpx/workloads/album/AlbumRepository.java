@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface AlbumRepository {
-    List<Album> findAllAlbums();
+    List<Album> findByOwnerId(long ownerId);
 
     Optional<Album> findByIdAndOwner(long albumId, long ownerId);
 

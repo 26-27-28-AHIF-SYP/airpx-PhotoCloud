@@ -53,6 +53,8 @@ The sync scans photos, reuses cached SHA-256 hashes when the MediaStore ID and
 `DATE_MODIFIED` are unchanged, asks the server which hashes are missing, uploads
 only missing files, and refreshes the server photo list. The screen displays
 uploaded, pending, and failed counts from WorkManager progress/output.
+The Android client uses the picture endpoints only; it does not currently
+manage server albums or shares.
 
 ## Architecture
 

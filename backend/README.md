@@ -38,11 +38,11 @@ Direct development API access defaults to `http://localhost:8080/api`
 | `AUTH_BOOTSTRAP_USERNAME`, `AUTH_BOOTSTRAP_EMAIL`, `AUTH_BOOTSTRAP_PASSWORD` | Bootstrap account created at startup. Leave empty to skip. |
 | `AUTH_BOOTSTRAP_ROLE` | Role assigned to the configured bootstrap account at startup: `USER` (default) or `ADMIN`. |
 | `AUTH_TOKEN_LIFETIME` | Token lifetime as an ISO-8601 duration (default `PT8H`). |
-| `CORS_ORIGINS` | Comma-separated list of exact browser origins allowed by the backend. |
+| `CORS_ORIGINS` | Comma-separated list of exact browser origins allowed by the backend. Set deployed web origin(s); the example file contains a placeholder domain. |
 | `PHOTO_STORAGE_DIRECTORY` | Photo directory in the container (default `/var/lib/photocloud/photos`, backed by the `photo_data` volume). |
-| `PHOTO_MAX_BODY_SIZE` | Maximum request size (default `100M`; raise it for videos). |
-| `PHOTO_MAX_SIZE` | Maximum size of one uploaded photo (default `25M`). |
-| `PHOTO_PAGE_SIZE_MAX` | Maximum number of photos returned per page (default `100`). |
+| `PHOTO_MAX_BODY_SIZE` | Maximum request size (default `100M`). |
+| `PHOTO_MAX_SIZE` | Per-file upload limit (default `25M`). |
+| `PHOTO_PAGE_SIZE_MAX` | Maximum metadata-list page size (default `100`). |
 
 Generate passwords with `openssl rand -hex 24`.
 
@@ -105,7 +105,7 @@ timer are documented in [`../docs/server-hosting.md`](../docs/server-hosting.md)
 ### Operations
 
 - Count uploaded photos:
-  `docker exec -it postgres-db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) FROM photo;"`
+  `docker exec -it postgres-db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) FROM picture;"`
 - Count stored files:
   `docker exec quarkus-app sh -c 'find /var/lib/photocloud/photos -type f | wc -l'`
 - `docker compose down` keeps the data; `docker compose down -v` deletes the
@@ -125,11 +125,9 @@ the list page-size cap (default `100`).
 ## Endpoints
 
 - `GET /api` — health response.
-- `GET /api/albums` — authenticated list of owned albums and albums shared
-  with read permission.
+- `GET /api/albums` — authenticated list of albums owned by the current account.
 - `POST /api/albums` — create an album with `{ "name": "..." }`.
-- `PUT /api/albums/{albumId}` — rename an album when owned or granted rename
-  permission.
+- `PUT /api/albums/{albumId}` — rename an album when owned or granted rename permission.
 - `POST /api/albums/{albumId}/pictures/{pictureId}` and
   `DELETE /api/albums/{albumId}/pictures/{pictureId}` — add or remove a
   picture owned by the current account when owned or granted add permission.
@@ -149,6 +147,9 @@ the list page-size cap (default `100`).
 - `DELETE /api/admin/users/{userId}` — delete an account. The signed-in
   administrator, the last administrator, and accounts with photos, albums, or
   related data cannot be deleted.
+- `POST /api/auth/login` — authenticate with email and password; returns a
+  bearer token.
+- `POST /api/auth/register` — register an account.
 - `POST /api/pictures/missing` — authenticated batch check. JSON body:
   `{ "hashes": ["<sha256>"] }`; response contains `missingHashes`.
 - `POST /api/pictures` — authenticated multipart upload. Only `file` is
@@ -168,9 +169,16 @@ the list page-size cap (default `100`).
 - `DELETE /api/pictures/{pictureId}` — permanently delete a picture owned by
   the authenticated account, including its album links and stored file.
 
-All picture routes require `Authorization: Bearer <token>`. An optional album ID
-must belong to the authenticated account. The full route list is available at
-`/q/openapi`.
+All picture and album routes require `Authorization: Bearer <token>`, and
+admin routes also require the `ADMIN` role. `GET /api/albums` lists owned albums;
+there is no shared-album listing or share-management endpoint. Album creation,
+renaming, deletion, and picture membership are supported. An optional upload
+album ID must belong to the authenticated account. The full route list is
+available at `/q/openapi`.
+
+For direct browser access from another origin, configure `CORS_ORIGINS` with the
+exact trusted origin(s). The development profile allows only the local Vite
+origins documented in `application.properties`.
 
 ## Build and test
 

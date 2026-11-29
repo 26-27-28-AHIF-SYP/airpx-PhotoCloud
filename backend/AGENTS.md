@@ -151,12 +151,16 @@ PHOTO_STORAGE_DIRECTORY
 PHOTO_MAX_BODY_SIZE
 PHOTO_MAX_SIZE
 PHOTO_PAGE_SIZE_MAX
+CORS_ORIGINS
 ```
 
 `PHOTO_STORAGE_DIRECTORY` defaults to `./data/photos` in the application and
 is set to `/var/lib/photocloud/photos` by the Compose example. Compose mounts
-the configured container directory on the `photo_data` Docker volume. `PHOTO_MAX_BODY_SIZE`
-sets `quarkus.http.limits.max-body-size` and defaults to `100M`.
+the configured container directory on the `photo_data` Docker volume.
+`PHOTO_MAX_BODY_SIZE` sets `quarkus.http.limits.max-body-size` and defaults
+to `100M`.
+`CORS_ORIGINS` is a comma-separated list of exact allowed browser origins in
+production. Development CORS allows only the explicitly configured Vite hosts.
 
 The bootstrap values are optional. If all required bootstrap values are
 present, the application creates the account only when neither that normalized
@@ -183,8 +187,17 @@ The currently implemented endpoints are:
 ```text
 GET  /api
 GET  /api/albums
+POST /api/albums
+PUT  /api/albums/{albumId}
+DELETE /api/albums/{albumId}
+POST /api/albums/{albumId}/pictures/{pictureId}
+DELETE /api/albums/{albumId}/pictures/{pictureId}
 POST /api/auth/login
 POST /api/auth/register
+GET  /api/admin/users
+POST /api/admin/users
+PUT  /api/admin/users/{userId}/role
+DELETE /api/admin/users/{userId}
 POST /api/pictures/missing
 POST /api/pictures            (multipart upload)
 GET  /api/pictures            (paginated metadata list)
@@ -193,8 +206,14 @@ PUT  /api/pictures/{pictureId}/albums (copy or move into an owned album)
 DELETE /api/pictures/{pictureId}
 ```
 
-All `/api/pictures` routes require `Authorization: Bearer <token>`. The missing
-hash request is JSON `{ "hashes": ["<sha256>"] }` and returns
+All `/api/pictures` routes and `GET /api/albums` require
+`Authorization: Bearer <token>`. Album and picture routes are authenticated;
+admin routes additionally require the `ADMIN` role. `GET /api/albums` lists
+owned albums only. Album create, rename, delete, and picture membership routes
+are implemented, with ownership or the corresponding album permission checked
+for mutations. Permission models exist, but there are no endpoints to manage
+shares or list shared albums. The missing-hash request is JSON
+`{ "hashes": ["<sha256>"] }` and returns
 `{ "missingHashes": [...] }`. Upload multipart fields are `file` plus optional
 `filename`, `capturedAt`, `sha256`, `size`, and `mimeType`; `albumId` is
 optional and must identify an album owned by the authenticated account. Uploads
@@ -266,7 +285,7 @@ Authentication handling must:
   cookies unless a later API decision explicitly defines that behavior;
 - never log access tokens, passwords, password hashes, or complete
   `Authorization` headers;
-- avoid revealing whether a account account exists through login error messages;
+- avoid revealing whether an account exists through login error messages;
 - keep token lifetime and token-storage behavior configurable and documented.
 
 When introducing a new authentication implementation, first check whether the
@@ -323,9 +342,8 @@ unexpected failures into successful responses.
   entity change.
 - Do not use `drop-and-create` as a production migration strategy.
 
-The current account table is named `app_user` because `account` can conflict with
-database-reserved identifiers. Preserve this explicit table name unless a
-migration is planned.
+The account entity and current migrations use the `account` table. Preserve
+this table name unless a migration is planned.
 
 ## Testing conventions
 

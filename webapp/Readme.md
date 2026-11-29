@@ -46,6 +46,10 @@ bleiben auch bei leeren Listen sichtbar. Für leere Foto- und Albumlisten
 erscheinen echte Leerzustände. Freigaben, Benachrichtigungen,
 Abo-/Speicherdetails, Gerätesynchronisierung sowie Servermetriken zeigen
 transparent an, wenn dafür noch keine Backend-Schnittstelle vorhanden ist.
+Uploads prüfen vorhandene Fotos über den authentifizierten Endpunkt
+`POST /api/pictures/missing`. Die Galerie lädt Originaldateien, da es keinen
+Thumbnail-Endpunkt gibt. `GET /api/albums` liefert nur eigene Alben; eine
+Verwaltung von Freigaben ist im Backend nicht verfügbar.
 
 Der Admin-Bereich zeigt die echte Kontenliste aus `GET /api/admin/users`.
 Administratoren können Konten mit einer USER- oder ADMIN-Rolle erstellen,

@@ -105,11 +105,13 @@ function App() {
   const [search, setSearch] = useState("");
   const [activeView, setActiveView] = useState("overview");
   const [selectedAlbum, setSelectedAlbum] = useState(null);
-  const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [albumFilter, setAlbumFilter] = useState("");
   const [photoDimensions, setPhotoDimensions] = useState({});
   const [albumsOpen, setAlbumsOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [uploadItems, setUploadItems] = useState([]);
+  const [selectedPhoto, setSelectedPhoto] = useState(null);
+  const [selectedPhotoUrl, setSelectedPhotoUrl] = useState("");
   const uploadInput = useRef(null);
   const noticeTimeout = useRef(null);
   const isAdmin = apiSession?.role === "ADMIN";

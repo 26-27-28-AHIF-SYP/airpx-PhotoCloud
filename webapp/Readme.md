@@ -15,7 +15,7 @@ und den Serverzustand.
 
 ```bash
 cp .env.example .env.local
-npm install
+npm ci
 npm run dev
 npm test
 npm run build
@@ -26,9 +26,9 @@ npm run build
 Ziel. Nach Änderungen an Vite-Umgebungsvariablen den Entwicklungsserver neu
 starten. Für Deployments muss die API unter der konfigurierten Adresse
 erreichbar sein. Bei einer API auf einer anderen Origin muss der Server
-Cross-Origin-Anfragen der Web-App erlauben.
-Das Nginx-Image für Deployments verwendet denselben relativen `/api`-Pfad und
-leitet Anfragen innerhalb des Compose-Netzwerks an das Backend weiter.
+Cross-Origin-Anfragen der Web-App erlauben. Das Nginx-Image für Deployments
+verwendet denselben relativen `/api`-Pfad und leitet Anfragen innerhalb des
+Compose-Netzwerks an das Backend weiter.
 
 ## Anmeldung und verfügbare Daten
 
@@ -39,14 +39,13 @@ existiert nicht mehr.
 
 Fotos und persönliche Alben werden vom angemeldeten Konto geladen. Eigene
 Fotos können gelöscht und in Foto-Details zwischen Alben kopiert oder
-verschoben werden. Alben können angelegt und gelöscht werden;
-beim Löschen lassen sich die enthaltenen Fotos in ein anderes Album
-verschieben oder dauerhaft vom Server entfernen. Die Navigationspunkte
-**Alben** und **Teilen** bleiben auch bei leeren Listen sichtbar. Für leere
-Foto- und Albumlisten erscheinen echte Leerzustände.
-Freigaben, Benachrichtigungen, Abo-/Speicherdetails, Gerätesynchronisierung
-sowie Servermetriken zeigen transparent an, wenn dafür noch keine
-Backend-Schnittstelle vorhanden ist.
+verschoben werden. Alben können angelegt und gelöscht werden; beim Löschen
+lassen sich die enthaltenen Fotos in ein anderes Album verschieben oder
+dauerhaft vom Server entfernen. Die Navigationspunkte **Alben** und **Teilen**
+bleiben auch bei leeren Listen sichtbar. Für leere Foto- und Albumlisten
+erscheinen echte Leerzustände. Freigaben, Benachrichtigungen,
+Abo-/Speicherdetails, Gerätesynchronisierung sowie Servermetriken zeigen
+transparent an, wenn dafür noch keine Backend-Schnittstelle vorhanden ist.
 
 Der Admin-Bereich zeigt die echte Kontenliste aus `GET /api/admin/users`.
 Administratoren können Konten mit einer USER- oder ADMIN-Rolle erstellen,
@@ -59,7 +58,7 @@ mit Beispieldaten gefüllt.
 ## Backend
 
 Die API unterstützt Login und Registrierung, geschützte Fotoabfragen und
--Uploads, sowie die geschützte Liste persönlicher Alben. Admin-Konten können
+-Uploads sowie die geschützte Liste persönlicher Alben. Admin-Konten können
 die Kontenliste abfragen. Ein bestehender Bootstrap-Account kann über
 `AUTH_BOOTSTRAP_ROLE=ADMIN` in `backend/.env` zum Administrator gemacht werden.
 Die Einstellung wird beim Backend-Start auf diesen Bootstrap-Account

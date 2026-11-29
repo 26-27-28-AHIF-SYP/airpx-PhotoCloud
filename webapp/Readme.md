@@ -17,10 +17,12 @@ Vite proxies relative `/api` requests to `http://localhost:8080`. Set
 [`.env.example`](.env.example). Never include credentials in that URL. The
 Compose web container and API share a host through Nginx's `/api` proxy.
 
-The client uses the existing `/api/pictures` API. It fetches original files for
-the gallery because the backend does not provide a thumbnail endpoint. Albums
-are listed from the authenticated, owner-scoped `/api/albums` endpoint. Creating
-or editing albums and managing shares are not available in the current backend.
+The client uses the backend's `/api/pictures` API, including the authenticated
+`POST /api/pictures/missing` duplicate check for uploads. It fetches original
+files for the gallery because the backend does not provide a thumbnail
+endpoint. Albums are listed from the authenticated, owner-scoped `/api/albums`
+endpoint. Creating or editing albums and managing shares are not available in
+the current backend.
 
 For a direct cross-origin API deployment, configure `CORS_ORIGINS` in
 `backend/.env` with the exact trusted browser origins. Local development only

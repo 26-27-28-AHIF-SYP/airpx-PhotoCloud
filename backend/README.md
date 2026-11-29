@@ -37,8 +37,11 @@ Direct development API access defaults to `http://localhost:8080/api`
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Credentials Postgres is created with. Must match the `DB_*` values. |
 | `AUTH_BOOTSTRAP_USERNAME`, `AUTH_BOOTSTRAP_EMAIL`, `AUTH_BOOTSTRAP_PASSWORD` | Account created at startup. Leave empty to skip. |
 | `AUTH_TOKEN_LIFETIME` | Token lifetime as an ISO-8601 duration (default `PT8H`). |
+| `CORS_ORIGINS` | Comma-separated, exact allowed web origins. Set this to the deployed web origin(s); the example file uses a placeholder domain. |
 | `PHOTO_STORAGE_DIRECTORY` | Photo directory in the container (default `/var/lib/photocloud/photos`, backed by the `photo_data` volume). |
-| `PHOTO_MAX_BODY_SIZE` | Maximum request size (default `100M`; raise it for videos). |
+| `PHOTO_MAX_BODY_SIZE` | Maximum request size (default `100M`). |
+| `PHOTO_MAX_SIZE` | Per-file upload limit (default `25M`). |
+| `PHOTO_PAGE_SIZE_MAX` | Maximum metadata-list page size (default `100`). |
 
 Generate passwords with `openssl rand -hex 24`.
 
@@ -96,7 +99,7 @@ timer are documented in [`../docs/server-hosting.md`](../docs/server-hosting.md)
 ### Operations
 
 - Count uploaded photos:
-  `docker exec -it postgres-db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) FROM photo;"`
+  `docker exec -it postgres-db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) FROM picture;"`
 - Count stored files:
   `docker exec quarkus-app sh -c 'find /var/lib/photocloud/photos -type f | wc -l'`
 - `docker compose down` keeps the data; `docker compose down -v` deletes the
@@ -105,7 +108,7 @@ timer are documented in [`../docs/server-hosting.md`](../docs/server-hosting.md)
   There is no password-reset endpoint yet.
 
 Photo files are stored under `PHOTO_STORAGE_DIRECTORY` (Compose default
-`/var/lib/photocloud/photos`) and persist in the `picture-data` volume.
+`/var/lib/photocloud/photos`) and persist in the `photo_data` volume.
 `PHOTO_MAX_BODY_SIZE` controls Quarkus's maximum request size (default `100M`),
 `PHOTO_MAX_SIZE` the per-file limit (default `25M`), and `PHOTO_PAGE_SIZE_MAX`
 the list page-size cap (default `100`).
@@ -113,10 +116,10 @@ the list page-size cap (default `100`).
 ## Endpoints
 
 - `GET /api` — health response.
-- `GET /api/albums` — list albums.
+- `GET /api/albums` — authenticated list of albums owned by the current account.
 - `POST /api/auth/login` — authenticate with email and password; returns a
   bearer token.
-- `POST /api/auth/register` — register a account.
+- `POST /api/auth/register` — register an account.
 - `POST /api/pictures/missing` — authenticated batch check. JSON body:
   `{ "hashes": ["<sha256>"] }`; response contains `missingHashes`.
 - `POST /api/pictures` — authenticated multipart upload. Only `file` is
@@ -130,9 +133,15 @@ the list page-size cap (default `100`).
 - `GET /api/pictures/{pictureId}` — authenticated image stream for the owner or
   an account with read access to an album containing the picture.
 
-All picture routes require `Authorization: Bearer <token>`. An optional album ID
-must belong to the authenticated account. The full route list is available at
-`/q/openapi`.
+All picture routes and `GET /api/albums` require
+`Authorization: Bearer <token>`. Album tables and permission models exist, but
+the API does not currently support album creation/editing, shared-album listing,
+or share management. An optional upload album ID must belong to the authenticated
+account. The full route list is available at `/q/openapi`.
+
+For direct browser access from another origin, configure `CORS_ORIGINS` with the
+exact trusted origin(s). The development profile allows only the local Vite
+origins documented in `application.properties`.
 
 ## Build and test
 

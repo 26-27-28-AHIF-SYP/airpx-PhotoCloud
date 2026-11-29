@@ -85,3 +85,9 @@
 1. Ich kann Alben mit Freunden teilen und ihnen Berechtigungen (Ansehen, Speichern, Hinzufügen, Löschen) vergeben.
 2. Ich kann Fotos aus Alben sehen, zu denen ich eingeladen wurde.
 3. Ich kann sehen, welche Fotos ich mit Freunden geteilt habe und welche Berechtigungen diese haben.
+
+## US-40: airpx im Web verwenden
+
+**Status: teilweise umgesetzt.** Anmeldung, private Fotogalerie, Upload und Download sowie responsive Darstellung sind verfügbar. Alben werden nur für den angemeldeten Eigentümer aufgelistet. Alben anlegen und bearbeiten sowie Freigaben verwalten sind noch nicht implementiert; dafür fehlen Backend-Endpunkte und Berechtigungsoperationen.
+
+Die Admin-Dashboard-Ansicht in der Web-App ist ausschließlich ein UI-Mockup. Es gibt weder Admin-Rollen noch echte Admin-Endpunkte; die dargestellten Nutzer, Jobs, Freigaben und Systemwerte sind Beispieldaten. Als Folgearbeit sind ein autorisiertes Admin-Rollenmodell und passende Admin-Endpunkte nötig. Album- und Freigabeverwaltung bleiben ebenfalls offen.

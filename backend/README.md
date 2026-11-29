@@ -39,6 +39,7 @@ Direct development API access defaults to `http://localhost:8080/api`
 | `AUTH_BOOTSTRAP_ROLE` | Role assigned to the configured bootstrap account at startup: `USER` (default) or `ADMIN`. |
 | `AUTH_TOKEN_LIFETIME` | Token lifetime as an ISO-8601 duration (default `PT8H`). |
 | `CORS_ORIGINS` | Comma-separated list of exact browser origins allowed by the backend. Set deployed web origin(s); the example file contains a placeholder domain. |
+| `CORS_ORIGINS` | Comma-separated, exact allowed web origins. Set this to the deployed web origin(s); the example file uses a placeholder domain. |
 | `PHOTO_STORAGE_DIRECTORY` | Photo directory in the container (default `/var/lib/photocloud/photos`, backed by the `photo_data` volume). |
 | `PHOTO_MAX_BODY_SIZE` | Maximum request size (default `100M`). |
 | `PHOTO_MAX_SIZE` | Per-file upload limit (default `25M`). |
@@ -178,6 +179,11 @@ there is no shared-album listing or share-management endpoint. Album creation,
 renaming, deletion, and picture membership are supported. An optional upload
 album ID must belong to the authenticated account. The full route list is
 available at `/q/openapi`.
+All picture routes and `GET /api/albums` require
+`Authorization: Bearer <token>`. Album tables and permission models exist, but
+the API does not currently support album creation/editing, shared-album listing,
+or share management. An optional upload album ID must belong to the authenticated
+account. The full route list is available at `/q/openapi`.
 
 For direct browser access from another origin, configure `CORS_ORIGINS` with the
 exact trusted origin(s). The development profile allows only the local Vite

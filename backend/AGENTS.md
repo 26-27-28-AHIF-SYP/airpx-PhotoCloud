@@ -159,6 +159,8 @@ is set to `/var/lib/photocloud/photos` by the Compose example. Compose mounts
 the configured container directory on the `photo_data` Docker volume.
 `PHOTO_MAX_BODY_SIZE` sets `quarkus.http.limits.max-body-size` and defaults
 to `100M`.
+that container directory on the `photo_data` Docker volume. `PHOTO_MAX_BODY_SIZE`
+sets `quarkus.http.limits.max-body-size` and defaults to `100M`.
 `CORS_ORIGINS` is a comma-separated list of exact allowed browser origins in
 production. Development CORS allows only the explicitly configured Vite hosts.
 
@@ -213,6 +215,9 @@ owned albums only. Album create, rename, delete, and picture membership routes
 are implemented, with ownership or the corresponding album permission checked
 for mutations. Permission models exist, but there are no endpoints to manage
 shares or list shared albums. The missing-hash request is JSON
+`Authorization: Bearer <token>`. The album list is owner-scoped; album tables
+and permission entities exist, but there are no album create/edit or sharing
+endpoints. The missing-hash request is JSON
 `{ "hashes": ["<sha256>"] }` and returns
 `{ "missingHashes": [...] }`. Upload multipart fields are `file` plus optional
 `filename`, `capturedAt`, `sha256`, `size`, and `mimeType`; `albumId` is

@@ -10,8 +10,10 @@
     "test": "node --test src/services/photoCloudApi.test.js"
   },
   "dependencies": {
+    "@react-three/fiber": "9.8.2",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",

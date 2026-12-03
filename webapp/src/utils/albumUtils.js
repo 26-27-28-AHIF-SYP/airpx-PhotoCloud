@@ -1,3 +1,5 @@
+export const NO_ALBUM_TARGET = "__no_album__";
+
 export function collectAlbumIds(album) {
   return [
     album.id,

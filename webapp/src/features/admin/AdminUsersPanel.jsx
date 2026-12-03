@@ -1,9 +1,9 @@
-import React from "react";
-import { adminUsers } from "../../data/mockData.js";
+import React, { useEffect, useState } from "react";
 import { AdminSection } from "../../components/AdminSection.jsx";
 import { Icon } from "../../components/Icon.jsx";
 
 function AdminUsersPanel({
+  adminUsers,
   selectedAdminUser,
   setSelectedAdminUser,
   adminSort,
@@ -12,7 +12,19 @@ function AdminUsersPanel({
   setAdminPage,
   pagedAdminUsers,
   adminPageSize,
+  onUpdateUser,
+  onDeleteUser,
 }) {
+  const [storageLimitDraft, setStorageLimitDraft] = useState("");
+  const [storageLimitError, setStorageLimitError] = useState("");
+
+  useEffect(() => {
+    setStorageLimitDraft(
+      selectedAdminUser ? String(selectedAdminUser.storageLimit) : "",
+    );
+    setStorageLimitError("");
+  }, [selectedAdminUser?.id, selectedAdminUser?.storageLimit]);
+
   const toggleAdminSort = (key) => {
     setAdminPage(0);
     onSortChange((current) => ({
@@ -20,6 +32,33 @@ function AdminUsersPanel({
       direction: current.key === key && current.direction === "asc" ? "desc" : "asc",
     }));
   };
+
+  const saveStorageLimit = (event) => {
+    event.preventDefault();
+    const storageLimit = Number(storageLimitDraft);
+    if (
+      !Number.isFinite(storageLimit) ||
+      storageLimit < selectedAdminUser.storage ||
+      storageLimit <= 0
+    ) {
+      setStorageLimitError(
+        `Das Limit muss mindestens ${selectedAdminUser.storage} GB betragen.`,
+      );
+      return;
+    }
+
+    onUpdateUser(selectedAdminUser.id, { storageLimit });
+    setStorageLimitError("");
+  };
+
+  const userStatusLabel = (user) =>
+    user.isSuspended ? "Gesperrt" : user.status;
+  const userStatusClass = (user) =>
+    user.isSuspended || user.status === "Offline"
+      ? "offline"
+      : user.status === "Synchronisiert"
+        ? "syncing"
+        : "";
 
   return (
     <AdminSection
@@ -46,15 +85,9 @@ function AdminUsersPanel({
               <span>{selectedAdminUser.email}</span>
             </div>
             <span
-              className={`admin-user-status ${
-                selectedAdminUser.status === "Offline"
-                  ? "offline"
-                  : selectedAdminUser.status === "Synchronisiert"
-                    ? "syncing"
-                    : ""
-              }`}
+              className={`admin-user-status ${userStatusClass(selectedAdminUser)}`}
             >
-              {selectedAdminUser.status}
+              {userStatusLabel(selectedAdminUser)}
             </span>
           </div>
           <dl className="admin-user-facts">
@@ -86,22 +119,87 @@ function AdminUsersPanel({
           <div className="admin-user-storage">
             <span>
               <strong>Individueller Speicher</strong>
-              <span>{selectedAdminUser.storage} GB von 100 GB</span>
+              <span>
+                {selectedAdminUser.storage} GB von {selectedAdminUser.storageLimit} GB
+              </span>
             </span>
             <span
               className="admin-resource-track"
               role="progressbar"
-              aria-valuemax="100"
+              aria-valuemax={selectedAdminUser.storageLimit}
               aria-valuemin="0"
               aria-valuenow={Math.round(selectedAdminUser.storage)}
             >
               <i
                 className="disk"
                 style={{
-                  width: `${Math.min(selectedAdminUser.storage, 100)}%`,
+                  width: `${Math.min(
+                    (selectedAdminUser.storage / selectedAdminUser.storageLimit) *
+                      100,
+                    100,
+                  )}%`,
                 }}
               />
             </span>
+          </div>
+          <div className="admin-user-actions">
+            <label>
+              <span>Rolle</span>
+              <select
+                onChange={(event) =>
+                  onUpdateUser(selectedAdminUser.id, {
+                    role: event.target.value,
+                  })
+                }
+                value={selectedAdminUser.role}
+              >
+                <option value="Nutzer">Nutzer</option>
+                <option value="Admin">Admin</option>
+              </select>
+            </label>
+            <form onSubmit={saveStorageLimit}>
+              <label htmlFor="admin-storage-limit">Speicherlimit (GB)</label>
+              <div>
+                <input
+                  id="admin-storage-limit"
+                  min={selectedAdminUser.storage}
+                  onChange={(event) =>
+                    setStorageLimitDraft(event.target.value)
+                  }
+                  step="0.1"
+                  type="number"
+                  value={storageLimitDraft}
+                />
+                <button className="detail-action-button" type="submit">
+                  Speichern
+                </button>
+              </div>
+              {storageLimitError && (
+                <span className="form-error" role="alert">
+                  {storageLimitError}
+                </span>
+              )}
+            </form>
+            <button
+              className="detail-action-button secondary"
+              onClick={() =>
+                onUpdateUser(selectedAdminUser.id, {
+                  isSuspended: !selectedAdminUser.isSuspended,
+                })
+              }
+              type="button"
+            >
+              {selectedAdminUser.isSuspended
+                ? "Nutzer reaktivieren"
+                : "Nutzer sperren"}
+            </button>
+            <button
+              className="detail-action-button danger"
+              onClick={() => onDeleteUser(selectedAdminUser.id)}
+              type="button"
+            >
+              Nutzer löschen
+            </button>
           </div>
         </div>
       ) : (
@@ -163,15 +261,9 @@ function AdminUsersPanel({
                 </span>
                 <span className="admin-user-date">{user.lastSeen}</span>
                 <span
-                  className={`admin-user-status ${
-                    user.status === "Offline"
-                      ? "offline"
-                      : user.status === "Synchronisiert"
-                        ? "syncing"
-                        : ""
-                  }`}
+                  className={`admin-user-status ${userStatusClass(user)}`}
                 >
-                  {user.status}
+                  {userStatusLabel(user)}
                 </span>
               </button>
             ))}

@@ -26,7 +26,7 @@ export const initialPhotos = [
   {
     id: 1,
     title: "Morgen am See",
-    albumId: "mountain-lake",
+    albumIds: ["mountain-lake"],
     date: "Heute",
     image:
       "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1000&q=85",
@@ -35,7 +35,7 @@ export const initialPhotos = [
   {
     id: 2,
     title: "Ein ruhiger Weg",
-    albumId: "everyday",
+    albumIds: ["everyday"],
     date: "Gestern",
     image:
       "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1000&q=85",
@@ -44,7 +44,7 @@ export const initialPhotos = [
   {
     id: 3,
     title: "Bergluft",
-    albumId: "tyrol",
+    albumIds: ["tyrol"],
     date: "12. Oktober",
     image:
       "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1000&q=85",
@@ -53,7 +53,7 @@ export const initialPhotos = [
   {
     id: 4,
     title: "Goldene Stunde",
-    albumId: "weekend",
+    albumIds: ["weekend"],
     date: "10. Oktober",
     image:
       "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1000&q=85",
@@ -65,7 +65,7 @@ export const initialPhotos = [
   {
     id: 5,
     title: "Ein Nachmittag zusammen",
-    albumId: "family-2026",
+    albumIds: ["family-2026"],
     date: "8. Oktober",
     image:
       "https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&fit=crop&w=1000&q=85",
@@ -74,7 +74,7 @@ export const initialPhotos = [
   {
     id: 6,
     title: "Am Waldrand",
-    albumId: "tyrol",
+    albumIds: ["tyrol"],
     date: "7. Oktober",
     image:
       "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1000&q=85",
@@ -86,7 +86,7 @@ export const initialPhotos = [
   {
     id: 7,
     title: "Kleine Entdecker",
-    albumId: "children",
+    albumIds: ["children"],
     date: "5. Oktober",
     image:
       "https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=1000&q=85",
@@ -95,7 +95,7 @@ export const initialPhotos = [
   {
     id: 8,
     title: "Bergpfad",
-    albumId: "weekend",
+    albumIds: ["weekend"],
     date: "3. Oktober",
     image:
       "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1000&q=85",
@@ -104,7 +104,7 @@ export const initialPhotos = [
   {
     id: 9,
     title: "Abendlicht",
-    albumId: "everyday",
+    albumIds: ["everyday"],
     date: "1. Oktober",
     image:
       "https://images.unsplash.com/photo-1473116763249-2faaef81ccda?auto=format&fit=crop&w=1000&q=85",
@@ -113,7 +113,7 @@ export const initialPhotos = [
   {
     id: 10,
     title: "Unser Lieblingsplatz",
-    albumId: "family-2026",
+    albumIds: ["family-2026"],
     date: "28. September",
     image:
       "https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=1000&q=85",
@@ -125,7 +125,7 @@ export const initialPhotos = [
   {
     id: 11,
     title: "Nebel im Tal",
-    albumId: "tyrol",
+    albumIds: ["tyrol"],
     date: "24. September",
     image:
       "https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=1000&q=85",
@@ -134,7 +134,7 @@ export const initialPhotos = [
   {
     id: 12,
     title: "Unterwegs",
-    albumId: "weekend",
+    albumIds: ["weekend"],
     date: "20. September",
     image:
       "https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1000&q=85",
@@ -163,7 +163,7 @@ export const initialPhotos = [
 
   return {
     ...photo,
-    filename: `${photo.title.toLowerCase().replaceAll(" ", "-")}.jpg`,
+    filename: `${photo.title}.jpg`,
     capturedAt: `2026-10-${String(20 - index).padStart(2, "0")}T09:30:00Z`,
     sizeBytes: sizes[index],
     mimeType: "image/jpeg",

@@ -26,8 +26,14 @@ Kategorie-Filter auswählbar. Verschachtelte Alben filtern die Galerie auf das
 ausgewählte Album. In Galerie und Übersicht lassen
 sich einzelne Fotos öffnen. Die Galerie kann nach Kategorie und Album gefiltert
 werden; die Detailansicht zeigt Dateiname, Größe, MIME-Typ, Aufnahmedatum,
-Album und SHA-256. Die Auflösung wird aus dem geladenen Bild ermittelt, da sie
-im Backend nicht als Bildmetadatum gespeichert wird.
+Alben und SHA-256. Fotos können in ein Album verschoben oder in ein weiteres
+Album kopiert werden; „Fotos (ohne Album)“ entfernt die Albumzuordnungen. Das
+Kopieren fügt im Mockup nur eine Albumzuordnung hinzu und dupliziert keine
+Bilddatei. Diese Aktionen befinden sich im Dropdown „Album wechseln“. Der
+Fototitel entspricht dem Dateinamen ohne Endung; beim Umbenennen wird der
+Dateiname mit seiner bestehenden Endung angepasst. Die Auflösung wird aus dem
+geladenen Bild ermittelt, da sie im Backend nicht als Bildmetadatum gespeichert
+wird.
 
 Das Admin-Dashboard ist auf einen kleinen privaten Host ausgerichtet: Es zeigt
 eine sortier- und seitenweise navigierbare Nutzerliste mit Detailansicht,
@@ -38,8 +44,10 @@ Statusanzeigen sind Mockup-Daten im Frontend. Die Foto-Tags und Beispielwerte
 für Metadaten sind ebenfalls Demo-Daten; das Backend liefert im Foto-DTO aktuell
 Dateiname, Aufnahmedatum, Größe, MIME-Typ und SHA-256. Uploads erscheinen nur
 in der aktuellen Browser-Sitzung und werden nicht in eine Cloud übertragen.
-Automatische Handy-Synchronisierung, echte Admin-Funktionen,
-Profileinstellungen und weitere Aktionen benötigen noch eine Backend-Anbindung.
+In den Detailansichten lassen sich Fotos und Nutzer bearbeiten, sperren oder
+löschen; diese Mockup-Änderungen gelten nur bis zum Neuladen. Automatische
+Handy-Synchronisierung, echte Admin-Funktionen, Profileinstellungen und
+dauerhafte Änderungen benötigen noch eine Backend-Anbindung.
 
 ## Research: Technologie und Synchronisierung
 

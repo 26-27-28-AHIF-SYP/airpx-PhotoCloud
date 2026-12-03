@@ -4,7 +4,33 @@ import { AdminSection } from "../../components/AdminSection.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { AdminUsersPanel } from "./AdminUsersPanel.jsx";
 
-function AdminDashboard({ selectedAdminUser, setSelectedAdminUser, adminSort, onSortChange, adminPage, setAdminPage, pagedAdminUsers, adminPageSize }) {
+function AdminDashboard({
+  adminUsers,
+  adminUserCount,
+  selectedAdminUser,
+  setSelectedAdminUser,
+  adminSort,
+  onSortChange,
+  adminPage,
+  setAdminPage,
+  pagedAdminUsers,
+  adminPageSize,
+  onUpdateUser,
+  onDeleteUser,
+}) {
+  const activeUsers = adminUsers.filter(
+    (user) => !user.isSuspended && user.status !== "Offline",
+  ).length;
+  const offlineUsers = adminUsers.filter(
+    (user) => !user.isSuspended && user.status === "Offline",
+  ).length;
+  const suspendedUsers = adminUsers.filter((user) => user.isSuspended).length;
+  const userMetricChange = [
+    `${activeUsers} aktiv`,
+    `${offlineUsers} offline`,
+    ...(suspendedUsers ? [`${suspendedUsers} gesperrt`] : []),
+  ].join(" · ");
+
   return (
           <section aria-label="Admin-Übersicht" className="admin-content">
             <div className="admin-welcome">
@@ -23,18 +49,25 @@ function AdminDashboard({ selectedAdminUser, setSelectedAdminUser, adminSort, on
                     <Icon name={metric.icon} size={19} />
                   </span>
                   <span className="admin-metric-label">{metric.label}</span>
-                  <strong>{metric.value}</strong>
-                  <span className="admin-metric-change">{metric.change}</span>
+                  <strong>
+                    {metric.label === "Nutzer" ? adminUserCount : metric.value}
+                  </strong>
+                  <span className="admin-metric-change">
+                    {metric.label === "Nutzer" ? userMetricChange : metric.change}
+                  </span>
                 </article>
               ))}
             </div>}
 
             <div className="admin-overview-grid">
               <AdminUsersPanel
+                adminUsers={adminUsers}
                 adminPage={adminPage}
                 adminPageSize={adminPageSize}
                 adminSort={adminSort}
+                onDeleteUser={onDeleteUser}
                 onSortChange={onSortChange}
+                onUpdateUser={onUpdateUser}
                 pagedAdminUsers={pagedAdminUsers}
                 selectedAdminUser={selectedAdminUser}
                 setAdminPage={setAdminPage}

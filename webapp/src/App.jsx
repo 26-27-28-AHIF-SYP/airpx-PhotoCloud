@@ -6,11 +6,26 @@ import { OverviewPage } from "./features/photos/OverviewPage.jsx";
 import { PhotoGallery } from "./features/photos/PhotoGallery.jsx";
 import { SharedAlbumsPage } from "./features/photos/SharedAlbumsPage.jsx";
 import { FAVORITES_FILTER_VALUE } from "./features/photos/photoFilters.js";
-import { albumTree, adminUsers, initialPhotos } from "./data/mockData.js";
-import { getAlbumIds, getAlbumName } from "./utils/albumUtils.js";
+import {
+  albumTree,
+  adminUsers as initialAdminUsers,
+  initialPhotos,
+} from "./data/mockData.js";
+import {
+  getAlbumIds,
+  getAlbumName,
+  NO_ALBUM_TARGET,
+} from "./utils/albumUtils.js";
 
 function App() {
   const [photos, setPhotos] = useState(initialPhotos);
+  const [adminUsers, setAdminUsers] = useState(() =>
+    initialAdminUsers.map((user) => ({
+      ...user,
+      storageLimit: 100,
+      isSuspended: false,
+    })),
+  );
   const [isAdmin, setIsAdmin] = useState(false);
   const [search, setSearch] = useState("");
   const [activeView, setActiveView] = useState("overview");
@@ -39,8 +54,12 @@ function App() {
         .toLocaleLowerCase("de");
       const matchesSearch = !query || searchableText.includes(query);
       const matchesAlbum =
-        (!selectedAlbumIds || selectedAlbumIds.includes(photo.albumId)) &&
-        (!albumFilter || getAlbumIds(albumFilter, albumTree).includes(photo.albumId));
+        (!selectedAlbumIds ||
+          photo.albumIds.some((albumId) => selectedAlbumIds.includes(albumId))) &&
+        (!albumFilter ||
+          getAlbumIds(albumFilter, albumTree).some((albumId) =>
+            photo.albumIds.includes(albumId),
+          ));
       const matchesCategory =
         !categoryFilter ||
         (categoryFilter === FAVORITES_FILTER_VALUE
@@ -81,7 +100,7 @@ function App() {
           : String(left).localeCompare(String(right), "de");
       return comparison * direction;
     });
-  }, [adminSort]);
+  }, [adminSort, adminUsers]);
   const adminPageSize = 5;
   const pagedAdminUsers = sortedAdminUsers.slice(
     adminPage * adminPageSize,
@@ -134,12 +153,152 @@ function App() {
     }));
   };
 
-  const toggleFavorite = (photoId) => {
+  const updatePhoto = (photoId, updates) => {
     setPhotos((current) =>
       current.map((photo) =>
-        photo.id === photoId ? { ...photo, favorite: !photo.favorite } : photo,
+        photo.id === photoId ? { ...photo, ...updates } : photo,
       ),
     );
+    setSelectedPhoto((current) =>
+      current?.id === photoId ? { ...current, ...updates } : current,
+    );
+  };
+
+  const updatePhotoTitle = (photoId, title) => {
+    const photo = photos.find((candidate) => candidate.id === photoId);
+    if (!photo) return;
+
+    const extensionIndex = photo.filename.lastIndexOf(".");
+    const extension =
+      extensionIndex > 0 ? photo.filename.slice(extensionIndex) : "";
+    updatePhoto(photoId, {
+      title,
+      filename: `${title}${extension}`,
+    });
+  };
+
+  const placePhotoInAlbum = (photoId, targetAlbumId, operation) => {
+    const photo = photos.find((candidate) => candidate.id === photoId);
+    if (!photo || !targetAlbumId) return;
+
+    if (operation === "copy") {
+      if (targetAlbumId === NO_ALBUM_TARGET) {
+        showNotice("Fotos ohne Album können nicht kopiert werden.");
+        return;
+      }
+
+      const targetAlbumIds = getAlbumIds(targetAlbumId, albumTree);
+      if (!targetAlbumIds.length) {
+        showNotice("Das ausgewählte Album wurde nicht gefunden.");
+        return;
+      }
+      if (photo.albumIds.some((albumId) => targetAlbumIds.includes(albumId))) {
+        showNotice("Das Foto ist bereits in diesem Album.");
+        return;
+      }
+
+      updatePhoto(photoId, {
+        albumIds: [...photo.albumIds, targetAlbumId],
+      });
+      showNotice(`Foto in „${getAlbumName(targetAlbumId, albumTree)}“ kopiert.`);
+      return;
+    }
+
+    if (operation !== "move") {
+      showNotice("Die Albumaktion ist ungültig.");
+      return;
+    }
+
+    if (targetAlbumId === NO_ALBUM_TARGET) {
+      updatePhoto(photoId, { albumIds: [] });
+      showNotice("Foto in „Fotos“ verschoben.");
+      return;
+    }
+
+    if (!getAlbumName(targetAlbumId, albumTree)) {
+      showNotice("Das ausgewählte Album wurde nicht gefunden.");
+      return;
+    }
+
+    updatePhoto(photoId, { albumIds: [targetAlbumId] });
+    showNotice(`Foto nach „${getAlbumName(targetAlbumId, albumTree)}“ verschoben.`);
+  };
+
+  const toggleFavorite = (photoId) => {
+    const photo = photos.find((candidate) => candidate.id === photoId);
+    if (photo) updatePhoto(photoId, { favorite: !photo.favorite });
+  };
+
+  const deletePhoto = (photoId) => {
+    const photo = photos.find((candidate) => candidate.id === photoId);
+    if (
+      !photo ||
+      !window.confirm(`Foto „${photo.title}“ aus der Vorschau entfernen?`)
+    ) {
+      return;
+    }
+
+    if (photo.image.startsWith("blob:")) URL.revokeObjectURL(photo.image);
+    setPhotos((current) =>
+      current.filter((candidate) => candidate.id !== photoId),
+    );
+    setSelectedPhoto(null);
+    showNotice("Foto aus der Vorschau entfernt.");
+  };
+
+  const updateAdminUser = (userId, updates) => {
+    setAdminUsers((current) =>
+      current.map((user) =>
+        user.id === userId ? { ...user, ...updates } : user,
+      ),
+    );
+    setSelectedAdminUser((current) =>
+      current?.id === userId ? { ...current, ...updates } : current,
+    );
+    showNotice("Nutzerdaten in der Vorschau aktualisiert.");
+  };
+
+  const deleteAdminUser = (userId) => {
+    const user = adminUsers.find((candidate) => candidate.id === userId);
+    if (
+      !user ||
+      !window.confirm(`Nutzer „${user.name}“ aus der Vorschau entfernen?`)
+    ) {
+      return;
+    }
+
+    const lastPage = Math.max(
+      0,
+      Math.ceil((adminUsers.length - 1) / adminPageSize) - 1,
+    );
+    setAdminUsers((current) =>
+      current.filter((candidate) => candidate.id !== userId),
+    );
+    setSelectedAdminUser(null);
+    setAdminPage((current) => Math.min(current, lastPage));
+    showNotice("Nutzer aus der Vorschau entfernt.");
+  };
+
+  const downloadPhoto = async (photo) => {
+    try {
+      const response = await fetch(photo.image);
+      if (!response.ok) {
+        throw new Error(`Image request failed: ${response.status}`);
+      }
+
+      const downloadUrl = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = downloadUrl;
+      link.download = photo.filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+      showNotice("Download gestartet.");
+    } catch (error) {
+      console.error("Could not download photo.", error);
+      showNotice("Foto konnte nicht heruntergeladen werden.");
+    }
   };
 
   const handleUpload = (event) => {
@@ -157,7 +316,7 @@ function App() {
         mimeType: file.type || "image/*",
         sha256: null,
         tags: [],
-        albumId: "everyday",
+        albumIds: ["everyday"],
         date: "Gerade eben",
         image: URL.createObjectURL(file),
         favorite: false,
@@ -216,8 +375,12 @@ function App() {
       <AdminDashboard
         adminPage={adminPage}
         adminPageSize={adminPageSize}
+        adminUserCount={adminUsers.length}
+        adminUsers={adminUsers}
         adminSort={adminSort}
+        onDeleteUser={deleteAdminUser}
         onSortChange={setAdminSort}
+        onUpdateUser={updateAdminUser}
         pagedAdminUsers={pagedAdminUsers}
         selectedAdminUser={selectedAdminUser}
         setAdminPage={setAdminPage}
@@ -227,11 +390,19 @@ function App() {
   } else if (selectedPhoto) {
     page = (
       <PhotoDetail
+        albums={allAlbums}
         dimensions={photoDimensions[selectedPhoto.id]}
         onBack={() => setSelectedPhoto(null)}
+        onPlaceInAlbum={(targetAlbumId, operation) =>
+          placePhotoInAlbum(selectedPhoto.id, targetAlbumId, operation)
+        }
+        onDelete={() => deletePhoto(selectedPhoto.id)}
+        onDownload={() => downloadPhoto(selectedPhoto)}
         onDimensions={(width, height) =>
           recordPhotoDimensions(selectedPhoto.id, width, height)
         }
+        onToggleFavorite={() => toggleFavorite(selectedPhoto.id)}
+        onUpdateTitle={(title) => updatePhotoTitle(selectedPhoto.id, title)}
         photo={selectedPhoto}
       />
     );

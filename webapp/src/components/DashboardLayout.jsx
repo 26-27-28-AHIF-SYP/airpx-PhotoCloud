@@ -17,6 +17,16 @@ function DashboardLayout({
   onSelectAlbum,
   onUtilityAction,
   onUpload,
+  uploadInput,
+  onUploadSelected,
+  uploadAccept = "image/*",
+  onLogout,
+  showMockContent = true,
+  showRoleSwitch = true,
+  showAlbums = true,
+  showShared = true,
+  profileName,
+  profileLabel,
   notice,
   children,
 }) {
@@ -30,6 +40,8 @@ function DashboardLayout({
           onShowAllPhotos={onShowAllPhotos}
           onToggleAlbums={onToggleAlbums}
           selectedAlbum={selectedAlbum}
+          showAlbums={showAlbums}
+          showShared={showShared}
         />
       )}
       <main className="main-panel" id="dashboard">
@@ -39,6 +51,16 @@ function DashboardLayout({
           onSearchChange={onSearchChange}
           pageTitle={pageTitle}
           search={search}
+          showRoleSwitch={showRoleSwitch}
+        />
+        <input
+          accept={uploadAccept}
+          aria-label="Fotos zum Hochladen auswählen"
+          className="visually-hidden"
+          multiple
+          onChange={onUploadSelected}
+          ref={uploadInput}
+          type="file"
         />
         {children}
       </main>
@@ -46,6 +68,10 @@ function DashboardLayout({
         isAdmin={isAdmin}
         onUpload={onUpload}
         onUtilityAction={onUtilityAction}
+        onLogout={onLogout}
+        showNotifications={showMockContent}
+        profileName={profileName}
+        profileLabel={profileLabel}
       />
       {notice && (
         <div aria-live="polite" className="toast" role="status">

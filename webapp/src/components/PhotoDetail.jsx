@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { albumTree } from "../data/mockData.js";
 import { Icon } from "./Icon.jsx";
+import { PhotoImage } from "./PhotoImage.jsx";
 import {
   formatBytes,
   getAlbumName,
@@ -18,12 +19,18 @@ function PhotoDetail({
   onPlaceInAlbum,
   onDownload,
   onDelete,
+  loadImage,
+  capabilities,
 }) {
   const [imageError, setImageError] = useState(false);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [draftTitle, setDraftTitle] = useState(photo.title);
   const [titleError, setTitleError] = useState("");
   const [targetAlbumId, setTargetAlbumId] = useState("");
+  const canEdit = capabilities?.canEdit ?? true;
+  const canToggleFavorite = capabilities?.canToggleFavorite ?? true;
+  const canManageAlbums = capabilities?.canManageAlbums ?? true;
+  const canDelete = capabilities?.canDelete ?? true;
 
   useEffect(() => {
     setDraftTitle(photo.title);
@@ -59,11 +66,13 @@ function PhotoDetail({
       </button>
       <div className="photo-detail-layout">
         <div className="photo-detail-preview">
-          <img
+          <PhotoImage
             alt={photo.filename}
+            loadImage={loadImage}
             onLoad={(event) => onDimensions(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight)}
             onError={() => setImageError(true)}
-            src={photo.image}
+            onLoadError={() => setImageError(true)}
+            photo={photo}
           />
         </div>
         <div className="photo-detail-info">
@@ -107,62 +116,68 @@ function PhotoDetail({
             {photo.tags.map((tag) => <span key={tag}>{tag}</span>)}
           </div>
           <div className="photo-detail-actions">
-            <button
-              aria-pressed={photo.favorite}
-              className="detail-action-button"
-              onClick={onToggleFavorite}
-              type="button"
-            >
-              {photo.favorite
-                ? "Aus Favoriten entfernen"
-                : "Zu Favoriten hinzufügen"}
-            </button>
-            <button
-              className="detail-action-button secondary"
-              onClick={() => setIsEditingTitle(true)}
-              type="button"
-            >
-              Titel bearbeiten
-            </button>
-            <details className="photo-album-disclosure">
-              <summary>Album wechseln</summary>
-              <div className="photo-album-actions">
-                <label className="detail-album-select">
-                  <span>Zielalbum</span>
-                  <select
-                    aria-label="Zielalbum"
-                    onChange={(event) => setTargetAlbumId(event.target.value)}
-                    value={targetAlbumId}
+            {canToggleFavorite && (
+              <button
+                aria-pressed={photo.favorite}
+                className="detail-action-button"
+                onClick={onToggleFavorite}
+                type="button"
+              >
+                {photo.favorite
+                  ? "Aus Favoriten entfernen"
+                  : "Zu Favoriten hinzufügen"}
+              </button>
+            )}
+            {canEdit && (
+              <button
+                className="detail-action-button secondary"
+                onClick={() => setIsEditingTitle(true)}
+                type="button"
+              >
+                Titel bearbeiten
+              </button>
+            )}
+            {canManageAlbums && (
+              <details className="photo-album-disclosure">
+                <summary>Album wechseln</summary>
+                <div className="photo-album-actions">
+                  <label className="detail-album-select">
+                    <span>Zielalbum</span>
+                    <select
+                      aria-label="Zielalbum"
+                      onChange={(event) => setTargetAlbumId(event.target.value)}
+                      value={targetAlbumId}
+                    >
+                      <option value="">Album auswählen</option>
+                      <option value={NO_ALBUM_TARGET}>Fotos (ohne Album)</option>
+                      {albums.map((album) => (
+                        <option key={album.id} value={album.id}>
+                          {`${"— ".repeat(album.depth)}${album.name}`}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    className="detail-action-button secondary"
+                    disabled={!targetAlbumId}
+                    onClick={() => placeInAlbum("move")}
+                    type="button"
                   >
-                    <option value="">Album auswählen</option>
-                    <option value={NO_ALBUM_TARGET}>Fotos (ohne Album)</option>
-                    {albums.map((album) => (
-                      <option key={album.id} value={album.id}>
-                        {`${"— ".repeat(album.depth)}${album.name}`}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  className="detail-action-button secondary"
-                  disabled={!targetAlbumId}
-                  onClick={() => placeInAlbum("move")}
-                  type="button"
-                >
-                  {targetAlbumId === NO_ALBUM_TARGET
-                    ? "Aus Album entfernen"
-                    : "In Album verschieben"}
-                </button>
-                <button
-                  className="detail-action-button secondary"
-                  disabled={!targetAlbumId || targetAlbumId === NO_ALBUM_TARGET}
-                  onClick={() => placeInAlbum("copy")}
-                  type="button"
-                >
-                  In Album kopieren
-                </button>
-              </div>
-            </details>
+                    {targetAlbumId === NO_ALBUM_TARGET
+                      ? "Aus Album entfernen"
+                      : "In Album verschieben"}
+                  </button>
+                  <button
+                    className="detail-action-button secondary"
+                    disabled={!targetAlbumId || targetAlbumId === NO_ALBUM_TARGET}
+                    onClick={() => placeInAlbum("copy")}
+                    type="button"
+                  >
+                    In Album kopieren
+                  </button>
+                </div>
+              </details>
+            )}
             <button
               className="detail-action-button secondary"
               onClick={onDownload}
@@ -170,13 +185,15 @@ function PhotoDetail({
             >
               Foto herunterladen
             </button>
-            <button
-              className="detail-action-button danger"
-              onClick={onDelete}
-              type="button"
-            >
-              Foto löschen
-            </button>
+            {canDelete && (
+              <button
+                className="detail-action-button danger"
+                onClick={onDelete}
+                type="button"
+              >
+                Foto löschen
+              </button>
+            )}
           </div>
           <dl className="detail-metadata">
             <div><dt>Auflösung</dt><dd>{dimensions ? `${dimensions.width} × ${dimensions.height} px` : imageError ? "Nicht verfügbar" : "Wird geladen …"}</dd></div>
@@ -186,12 +203,14 @@ function PhotoDetail({
             <div>
               <dt>Alben</dt>
               <dd>
-                {photo.albumIds.length
-                  ? photo.albumIds
-                      .map((albumId) => getAlbumName(albumId, albumTree))
-                      .filter(Boolean)
-                      .join(", ")
-                  : "Fotos"}
+                {photo.albumIds === null
+                  ? "Nicht verfügbar"
+                  : photo.albumIds.length
+                    ? photo.albumIds
+                        .map((albumId) => getAlbumName(albumId, albumTree))
+                        .filter(Boolean)
+                        .join(", ")
+                    : "Fotos"}
               </dd>
             </div>
             <div><dt>Foto-ID</dt><dd>#{photo.id}</dd></div>

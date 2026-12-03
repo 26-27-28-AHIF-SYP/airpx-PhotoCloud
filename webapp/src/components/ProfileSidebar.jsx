@@ -2,7 +2,15 @@ import React, { useState } from "react";
 import { Icon } from "./Icon.jsx";
 import { latestNotification, utilityActions } from "../data/mockData.js";
 
-function ProfileSidebar({ isAdmin, onUtilityAction, onUpload }) {
+function ProfileSidebar({
+  isAdmin,
+  onUtilityAction,
+  onUpload,
+  onLogout,
+  showNotifications = true,
+  profileName = "Bastian M.",
+  profileLabel,
+}) {
   const [activeAdminSection, setActiveAdminSection] = useState("admin-overview");
 
   return (
@@ -23,12 +31,12 @@ function ProfileSidebar({ isAdmin, onUtilityAction, onUpload }) {
           </button>
         </div>
         <div className="profile-info">
-          <h2>Bastian M.</h2>
-          <span>{isAdmin ? "Administrator" : "@bastian"}</span>
+          <h2>{profileName}</h2>
+          <span>{profileLabel ?? (isAdmin ? "Administrator" : "@bastian")}</span>
         </div>
       </section>
 
-      {!isAdmin && (
+      {!isAdmin && showNotifications && (
         <section aria-label="Benachrichtigungen" className="notification-card">
           <div className="notification-card-icon">
             <Icon name="bell" size={18} />
@@ -114,7 +122,7 @@ function ProfileSidebar({ isAdmin, onUtilityAction, onUpload }) {
 
       <button
         className="logout-button"
-        onClick={() => onUtilityAction("Abmelden")}
+        onClick={onLogout ?? (() => onUtilityAction("Abmelden"))}
         type="button"
       >
         <Icon name="logout" size={17} />

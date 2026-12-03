@@ -5,7 +5,9 @@ import { AdminDashboard } from "./features/admin/AdminDashboard.jsx";
 import { OverviewPage } from "./features/photos/OverviewPage.jsx";
 import { PhotoGallery } from "./features/photos/PhotoGallery.jsx";
 import { SharedAlbumsPage } from "./features/photos/SharedAlbumsPage.jsx";
+import { ApiLoginPage } from "./features/auth/ApiLoginPage.jsx";
 import { FAVORITES_FILTER_VALUE } from "./features/photos/photoFilters.js";
+import { ApiError, createPhotoCloudApi } from "./services/photoCloudApi.js";
 import {
   albumTree,
   adminUsers as initialAdminUsers,
@@ -17,8 +19,84 @@ import {
   NO_ALBUM_TARGET,
 } from "./utils/albumUtils.js";
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.trim() ?? "";
+const API_SESSION_KEY = "airpx-photo-cloud-session";
+
+function readApiSession() {
+  if (!API_BASE_URL || typeof window === "undefined") return null;
+
+  const storedSession = window.sessionStorage.getItem(API_SESSION_KEY);
+  if (!storedSession) return null;
+
+  let session;
+  try {
+    session = JSON.parse(storedSession);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    window.sessionStorage.removeItem(API_SESSION_KEY);
+    return null;
+  }
+
+  if (!session || typeof session !== "object") {
+    window.sessionStorage.removeItem(API_SESSION_KEY);
+    return null;
+  }
+
+  const expiry = Date.parse(session.expiresAt);
+  if (
+    typeof session.accessToken !== "string" ||
+    !session.accessToken ||
+    !Number.isFinite(expiry) ||
+    expiry <= Date.now()
+  ) {
+    window.sessionStorage.removeItem(API_SESSION_KEY);
+    return null;
+  }
+
+  return session;
+}
+
+function mapApiPicture(picture) {
+  const filename = picture.filename || `Foto ${picture.id}`;
+  const extensionIndex = filename.lastIndexOf(".");
+  return {
+    id: picture.id,
+    title: extensionIndex > 0 ? filename.slice(0, extensionIndex) : filename,
+    filename,
+    capturedAt: picture.capturedAt,
+    sizeBytes: picture.size,
+    mimeType: picture.mimeType,
+    sha256: picture.sha256,
+    tags: [],
+    albumIds: null,
+    date: picture.capturedAt
+      ? new Date(picture.capturedAt).toLocaleDateString("de-AT")
+      : "Kein Aufnahmedatum",
+    image: null,
+    favorite: false,
+  };
+}
+
 function App() {
   const [photos, setPhotos] = useState(initialPhotos);
+  const [apiSession, setApiSession] = useState(readApiSession);
+  const [apiStatus, setApiStatus] = useState(
+    API_BASE_URL && apiSession ? "loading" : "ready",
+  );
+  const [apiError, setApiError] = useState("");
+  const [apiReload, setApiReload] = useState(0);
+  const apiMode = Boolean(API_BASE_URL);
+  const apiClient = useMemo(
+    () =>
+      apiMode
+        ? createPhotoCloudApi({
+            baseUrl: API_BASE_URL,
+            accessToken: apiSession?.accessToken,
+            tokenType: apiSession?.tokenType || "Bearer",
+          })
+        : null,
+    [apiMode, apiSession?.accessToken, apiSession?.tokenType],
+  );
   const [adminUsers, setAdminUsers] = useState(() =>
     initialAdminUsers.map((user) => ({
       ...user,
@@ -119,6 +197,52 @@ function App() {
     if (noticeTimeout.current) window.clearTimeout(noticeTimeout.current);
     noticeTimeout.current = window.setTimeout(() => setNotice(""), 3200);
   };
+
+  const handleApiLogin = async (email, password) => {
+    const session = await apiClient.login(email, password);
+    window.sessionStorage.setItem(API_SESSION_KEY, JSON.stringify(session));
+    setPhotos([]);
+    setApiSession(session);
+    setApiError("");
+  };
+
+  const handleApiLogout = () => {
+    window.sessionStorage.removeItem(API_SESSION_KEY);
+    setApiSession(null);
+    setPhotos([]);
+    setSelectedPhoto(null);
+    setApiStatus("ready");
+  };
+
+  useEffect(() => {
+    if (!apiMode || !apiSession || !apiClient) return undefined;
+
+    let active = true;
+    const controller = new AbortController();
+    setApiStatus("loading");
+    setApiError("");
+    apiClient
+      .listPictures({ signal: controller.signal })
+      .then((records) => {
+        if (!active) return;
+        setPhotos(records.map(mapApiPicture));
+        setApiStatus("ready");
+      })
+      .catch((error) => {
+        if (!active) return;
+        if (error instanceof ApiError && error.status === 401) {
+          handleApiLogout();
+          return;
+        }
+        setApiError(error.message || "Fotos konnten nicht geladen werden.");
+        setApiStatus("error");
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [apiClient, apiMode, apiReload, apiSession]);
 
   const showAllPhotos = (view = "overview") => {
     setSelectedAlbum(null);
@@ -281,12 +405,18 @@ function App() {
 
   const downloadPhoto = async (photo) => {
     try {
-      const response = await fetch(photo.image);
-      if (!response.ok) {
-        throw new Error(`Image request failed: ${response.status}`);
+      let blob;
+      if (apiMode) {
+        blob = await apiClient.loadPicture(photo.id);
+      } else {
+        const response = await fetch(photo.image);
+        if (!response.ok) {
+          throw new Error(`Image request failed: ${response.status}`);
+        }
+        blob = await response.blob();
       }
 
-      const downloadUrl = URL.createObjectURL(await response.blob());
+      const downloadUrl = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = downloadUrl;
       link.download = photo.filename;
@@ -297,13 +427,57 @@ function App() {
       showNotice("Download gestartet.");
     } catch (error) {
       console.error("Could not download photo.", error);
-      showNotice("Foto konnte nicht heruntergeladen werden.");
+      if (error instanceof ApiError && error.status === 401) {
+        handleApiLogout();
+      }
+      showNotice(error.message || "Foto konnte nicht heruntergeladen werden.");
     }
   };
 
   const handleUpload = (event) => {
     const files = Array.from(event.target.files ?? []);
     if (!files.length) return;
+
+    if (apiMode) {
+      const supportedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+      const supportedFiles = files.filter((file) => supportedTypes.has(file.type));
+      const unsupportedCount = files.length - supportedFiles.length;
+      if (!supportedFiles.length) {
+        showNotice("Der Server unterstützt JPEG-, PNG- und WebP-Bilder.");
+        event.target.value = "";
+        return;
+      }
+
+      void (async () => {
+        let uploadedCount = 0;
+        let failure;
+        for (const file of supportedFiles) {
+          try {
+            await apiClient.uploadPicture(file);
+            uploadedCount += 1;
+          } catch (error) {
+            failure = error;
+            if (error instanceof ApiError && error.status === 401) {
+              handleApiLogout();
+              break;
+            }
+          }
+        }
+
+        if (uploadedCount) setApiReload((current) => current + 1);
+        if (failure) {
+          showNotice(
+            `${uploadedCount} hochgeladen; Upload fehlgeschlagen: ${failure.message}`,
+          );
+        } else {
+          showNotice(
+            `${uploadedCount} ${uploadedCount === 1 ? "Foto" : "Fotos"} auf den Server hochgeladen.${unsupportedCount ? ` ${unsupportedCount} Datei(en) übersprungen.` : ""}`,
+          );
+        }
+      })();
+      event.target.value = "";
+      return;
+    }
 
     const newPhotos = files
       .filter((file) => file.type.startsWith("image/"))
@@ -368,9 +542,34 @@ function App() {
     !selectedPhoto;
   const recentPhotos = photos.slice(0, 4);
   const recentSharedPhotos = photos.filter((photo) => photo.shared).slice(0, 3);
+  const loadApiPicture = apiMode ? apiClient.loadPicture : undefined;
 
   let page;
-  if (isAdmin) {
+  if (apiMode && !apiSession) {
+    return <ApiLoginPage onLogin={handleApiLogin} />;
+  }
+
+  if (apiMode && apiStatus === "loading") {
+    page = (
+      <section className="api-page-state" role="status">
+        Fotos werden vom Server geladen …
+      </section>
+    );
+  } else if (apiMode && apiStatus === "error") {
+    page = (
+      <section className="api-page-state" role="alert">
+        <strong>Serverdaten konnten nicht geladen werden.</strong>
+        <span>{apiError}</span>
+        <button
+          className="detail-action-button"
+          onClick={() => setApiReload((current) => current + 1)}
+          type="button"
+        >
+          Erneut versuchen
+        </button>
+      </section>
+    );
+  } else if (isAdmin) {
     page = (
       <AdminDashboard
         adminPage={adminPage}
@@ -390,8 +589,19 @@ function App() {
   } else if (selectedPhoto) {
     page = (
       <PhotoDetail
-        albums={allAlbums}
+        albums={apiMode ? [] : allAlbums}
+        capabilities={
+          apiMode
+            ? {
+                canEdit: false,
+                canToggleFavorite: false,
+                canManageAlbums: false,
+                canDelete: false,
+              }
+            : undefined
+        }
         dimensions={photoDimensions[selectedPhoto.id]}
+        loadImage={loadApiPicture}
         onBack={() => setSelectedPhoto(null)}
         onPlaceInAlbum={(targetAlbumId, operation) =>
           placePhotoInAlbum(selectedPhoto.id, targetAlbumId, operation)
@@ -417,26 +627,29 @@ function App() {
   } else if (showOverview) {
     page = (
       <OverviewPage
+        loadImage={loadApiPicture}
         onOpenPhoto={setSelectedPhoto}
         onShowAllPhotos={showAllPhotos}
         recentPhotos={recentPhotos}
         recentSharedPhotos={recentSharedPhotos}
+        showSharedSection={!apiMode}
+        showTags={!apiMode}
       />
     );
   } else {
     page = (
       <PhotoGallery
         albumFilter={albumFilter}
-        allAlbums={allAlbums}
+        allAlbums={apiMode ? [] : allAlbums}
         categoryFilter={categoryFilter}
+        canToggleFavorite={!apiMode}
+        loadImage={loadApiPicture}
         onOpenPhoto={setSelectedPhoto}
         onToggleFavorite={toggleFavorite}
-        onUpload={handleUpload}
         pageTitle={pageTitle}
-        photoCategories={photoCategories}
+        photoCategories={apiMode ? [] : photoCategories}
         setAlbumFilter={setAlbumFilter}
         setCategoryFilter={setCategoryFilter}
-        uploadInput={uploadInput}
         visiblePhotos={visiblePhotos}
       />
     );
@@ -448,16 +661,26 @@ function App() {
       albumsOpen={albumsOpen}
       isAdmin={isAdmin}
       notice={notice}
+      onLogout={apiMode ? handleApiLogout : undefined}
       onRoleChange={setIsAdmin}
       onSearchChange={setSearch}
       onSelectAlbum={selectAlbum}
       onShowAllPhotos={showAllPhotos}
       onToggleAlbums={() => setAlbumsOpen((open) => !open)}
       onUpload={() => uploadInput.current?.click()}
+      onUploadSelected={handleUpload}
       onUtilityAction={handleUtilityAction}
       pageTitle={pageTitle}
+      profileLabel={apiMode ? "Angemeldet" : undefined}
+      profileName={apiMode ? "PhotoCloud" : undefined}
       search={search}
       selectedAlbum={selectedAlbum}
+      showMockContent={!apiMode}
+      showRoleSwitch={!apiMode}
+      showAlbums={!apiMode}
+      showShared={!apiMode}
+      uploadAccept={apiMode ? "image/jpeg,image/png,image/webp" : "image/*"}
+      uploadInput={uploadInput}
     >
       {page}
     </DashboardLayout>

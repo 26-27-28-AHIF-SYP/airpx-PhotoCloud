@@ -10,6 +10,8 @@ function Sidebar({
   onToggleAlbums,
   onShowAllPhotos,
   onSelectAlbum,
+  showAlbums = true,
+  showShared = true,
 }) {
   return (
     <aside aria-label="Hauptnavigation" className="left-panel">
@@ -48,21 +50,23 @@ function Sidebar({
           <Icon name="photos" size={19} />
           <span>Fotos</span>
         </button>
-        <button
-          aria-expanded={albumsOpen}
-          className={`nav-item album-toggle ${albumsOpen || selectedAlbum ? "active" : ""}`}
-          onClick={onToggleAlbums}
-          type="button"
-        >
-          <Icon name="albums" size={19} />
-          <span>Alben</span>
-          <Icon
-            className={`tree-chevron ${albumsOpen ? "expanded" : ""}`}
-            name="chevron"
-            size={15}
-          />
-        </button>
-        {albumsOpen && (
+        {showAlbums && (
+          <button
+            aria-expanded={albumsOpen}
+            className={`nav-item album-toggle ${albumsOpen || selectedAlbum ? "active" : ""}`}
+            onClick={onToggleAlbums}
+            type="button"
+          >
+            <Icon name="albums" size={19} />
+            <span>Alben</span>
+            <Icon
+              className={`tree-chevron ${albumsOpen ? "expanded" : ""}`}
+              name="chevron"
+              size={15}
+            />
+          </button>
+        )}
+        {showAlbums && albumsOpen && (
           <div aria-label="Alben" className="album-tree">
             <AlbumTree
               albums={albumTree}
@@ -74,16 +78,18 @@ function Sidebar({
       </nav>
 
       <div className="sidebar-bottom">
-        <button
-          aria-current={activeView === "shared" ? "page" : undefined}
-          className={`nav-item share-link ${activeView === "shared" ? "active" : ""}`}
-          onClick={() => onShowAllPhotos("shared")}
-          type="button"
-        >
-          <Icon name="shared" size={19} />
-          <span>Teilen</span>
-          <span className="nav-count">{recentlySharedAlbums.length}</span>
-        </button>
+        {showShared && (
+          <button
+            aria-current={activeView === "shared" ? "page" : undefined}
+            className={`nav-item share-link ${activeView === "shared" ? "active" : ""}`}
+            onClick={() => onShowAllPhotos("shared")}
+            type="button"
+          >
+            <Icon name="shared" size={19} />
+            <span>Teilen</span>
+            <span className="nav-count">{recentlySharedAlbums.length}</span>
+          </button>
+        )}
       </div>
     </aside>
   );

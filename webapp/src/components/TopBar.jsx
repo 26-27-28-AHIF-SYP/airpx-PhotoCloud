@@ -1,7 +1,14 @@
 import React from "react";
 import { Icon } from "./Icon.jsx";
 
-function TopBar({ isAdmin, pageTitle, search, onSearchChange, onRoleChange }) {
+function TopBar({
+  isAdmin,
+  pageTitle,
+  search,
+  onSearchChange,
+  onRoleChange,
+  showRoleSwitch = true,
+}) {
   return (
     <header className="topbar">
       <h1>{isAdmin ? "Admin-Dashboard" : pageTitle}</h1>
@@ -18,24 +25,26 @@ function TopBar({ isAdmin, pageTitle, search, onSearchChange, onRoleChange }) {
             />
           </label>
         )}
-        <div aria-label="Dashboard-Vorschau wechseln" className="role-switch" role="group">
-          <button
-            aria-pressed={!isAdmin}
-            className={!isAdmin ? "selected" : ""}
-            onClick={() => onRoleChange(false)}
-            type="button"
-          >
-            Nutzer
-          </button>
-          <button
-            aria-pressed={isAdmin}
-            className={isAdmin ? "selected" : ""}
-            onClick={() => onRoleChange(true)}
-            type="button"
-          >
-            Admin
-          </button>
-        </div>
+        {showRoleSwitch && (
+          <div aria-label="Dashboard-Vorschau wechseln" className="role-switch" role="group">
+            <button
+              aria-pressed={!isAdmin}
+              className={!isAdmin ? "selected" : ""}
+              onClick={() => onRoleChange(false)}
+              type="button"
+            >
+              Nutzer
+            </button>
+            <button
+              aria-pressed={isAdmin}
+              className={isAdmin ? "selected" : ""}
+              onClick={() => onRoleChange(true)}
+              type="button"
+            >
+              Admin
+            </button>
+          </div>
+        )}
       </div>
     </header>
   );

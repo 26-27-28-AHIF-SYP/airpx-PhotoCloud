@@ -3088,6 +3088,92 @@ input:focus-visible {
   }
 }
 
+.api-login-shell {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 24px;
+}
+
+.api-login-card {
+  display: grid;
+  width: min(100%, 420px);
+  gap: 16px;
+  padding: 32px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--panel);
+  box-shadow: 0 20px 60px rgb(91 48 36 / 12%);
+}
+
+.api-login-card h1 {
+  margin: 0;
+  color: var(--ink);
+  font-family: Manrope, sans-serif;
+  font-size: 24px;
+}
+
+.api-login-card > p:not(.detail-kicker, .form-error) {
+  margin: -8px 0 2px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.api-login-card label {
+  display: grid;
+  gap: 7px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.api-login-card input {
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fffaf7;
+  color: var(--ink);
+}
+
+.api-login-card .detail-action-button {
+  min-height: 42px;
+  font-size: 13px;
+}
+
+.api-login-card .detail-action-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.api-page-state {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin: 24px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.api-page-state > span {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .api-login-shell {
+    padding: 16px;
+  }
+
+  .api-login-card {
+    padding: 24px;
+  }
+}
+
 @media (max-width: 920px) {
   .app-shell.admin-mode {
     grid-template-columns: minmax(0, 1fr);

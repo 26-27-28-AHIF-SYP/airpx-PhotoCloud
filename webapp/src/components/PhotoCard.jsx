@@ -1,25 +1,34 @@
 import React from "react";
 import { Icon } from "./Icon.jsx";
+import { PhotoImage } from "./PhotoImage.jsx";
 
-function PhotoCard({ photo, onFavorite, onOpen }) {
+function PhotoCard({ photo, onFavorite, onOpen, loadImage, canToggleFavorite = true }) {
   return (
     <article className="photo-card">
       <div className="photo-image-wrap">
         <button aria-label={`Foto ${photo.title} öffnen`} className="photo-image-open" onClick={onOpen} type="button">
-          <img alt={photo.title} className="photo-image" loading="lazy" src={photo.image} />
+          <PhotoImage
+            alt={photo.title}
+            className="photo-image"
+            loadImage={loadImage}
+            loading="lazy"
+            photo={photo}
+          />
         </button>
-        <button
-          aria-label={
-            photo.favorite
-              ? `${photo.title} aus Favoriten entfernen`
-              : `${photo.title} zu Favoriten hinzufügen`
-          }
-          className={`photo-favorite ${photo.favorite ? "is-favorite" : ""}`}
-          onClick={() => onFavorite(photo.id)}
-          type="button"
-        >
-          <Icon name="heart" size={18} />
-        </button>
+        {canToggleFavorite && (
+          <button
+            aria-label={
+              photo.favorite
+                ? `${photo.title} aus Favoriten entfernen`
+                : `${photo.title} zu Favoriten hinzufügen`
+            }
+            className={`photo-favorite ${photo.favorite ? "is-favorite" : ""}`}
+            onClick={() => onFavorite(photo.id)}
+            type="button"
+          >
+            <Icon name="heart" size={18} />
+          </button>
+        )}
       </div>
       <button className="photo-card-info" onClick={onOpen} type="button">
         <span className="photo-card-heading">

@@ -1,4 +1,6 @@
 import HomePage from "./home/HomePage.jsx";
+import RegisterPage from "./home/RegisterPage.jsx";
+import GettingStartedPage from "./home/GettingStartedPage.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { clearAccessToken, downloadPicture, findMissingHashes, listAlbums, listPictures, loadPicture, login, setUnauthorizedHandler, uploadPicture } from "./api/client.js";
 
@@ -435,8 +437,9 @@ function App() {
 
   if (!isAuthenticated) {
     if (window.location.pathname === "/login") return (
-      <main className="login-page">
-        <form aria-labelledby="login-title" className="login-card" onSubmit={handleLogin}>
+      <main className="public-home login-page">
+        <header><a className="public-logo" href="/">airpx<span>cloud</span></a><a href="/register">Registrieren</a></header>
+        <form aria-labelledby="login-title" className="login-card setup-card" onSubmit={handleLogin}>
           <span className="login-brand">airpx<span>cloud</span></span>
           <h1 id="login-title">Bei PhotoCloud anmelden</h1>
           <p>Melde dich mit deinem PhotoCloud-Konto an, um deine Fotos zu sehen.</p>
@@ -465,8 +468,9 @@ function App() {
         </form>
       </main>
     );
-    if (window.location.pathname === "/register") window.history.replaceState({}, "", "/login");
-    return <HomePage loginPath="/login" registerPath="/login" />;
+    if (window.location.pathname === "/register") return <RegisterPage loginPath="/login" />;
+    if (window.location.pathname.replace(/\/$/, "") === "/getstarted") return <GettingStartedPage />;
+    return <HomePage loginPath="/login" registerPath="/register" gettingStartedPath="/getstarted/" />;
   }
 
   return (

@@ -6,6 +6,11 @@ Frontend-Routen. Der Schalter „Nutzer / Admin“ wechselt für die Mockup-
 Vorschau zwischen dem normalen Dashboard und einer Admin-Übersicht. Er
 simuliert keine Anmeldung oder echte Rollen-/Zugriffsprüfung.
 
+Die UI ist nach Verantwortlichkeiten aufgeteilt: gemeinsame Layout- und
+Darstellungskomponenten liegen in `src/components/`, Seiten nach Funktionsbereich
+in `src/features/`, Beispieldaten in `src/data/` und wiederverwendbare Helfer in
+`src/utils/`. `src/App.jsx` koordiniert Ansichten und gemeinsamen Zustand.
+
 ## Lokal starten
 
 ```bash
@@ -16,14 +21,23 @@ npm run dev
 Die Übersicht zeigt zuletzt hinzugefügte Medien und neue Fotos aus geteilten
 Alben. Dabei wird jeweils das geteilte Album samt Absender angezeigt.
 Benachrichtigungen erscheinen beim Profil. „Teilen“ zeigt alle geteilten Alben;
-unter „Fotos“ ist die vollständige Galerie verfügbar. Verschachtelte Alben
-filtern die Galerie auf das ausgewählte Album.
+unter „Fotos“ ist die vollständige Galerie verfügbar. Favoriten sind über den
+Kategorie-Filter auswählbar. Verschachtelte Alben filtern die Galerie auf das
+ausgewählte Album. In Galerie und Übersicht lassen
+sich einzelne Fotos öffnen. Die Galerie kann nach Kategorie und Album gefiltert
+werden; die Detailansicht zeigt Dateiname, Größe, MIME-Typ, Aufnahmedatum,
+Album und SHA-256. Die Auflösung wird aus dem geladenen Bild ermittelt, da sie
+im Backend nicht als Bildmetadatum gespeichert wird.
 
 Das Admin-Dashboard ist auf einen kleinen privaten Host ausgerichtet: Es zeigt
-laufende Uploads und Synchronisierungen, aktive Share-Links, Nutzerstatus sowie
-CPU-, RAM-, Speicher- und Netzwerkauslastung. Alle Kennzahlen, Jobs, Nutzer,
-Share-Links und Statusanzeigen sind Mockup-Daten im Frontend. Uploads erscheinen
-nur in der aktuellen Browser-Sitzung und werden nicht in eine Cloud übertragen.
+eine sortier- und seitenweise navigierbare Nutzerliste mit Detailansicht,
+Speicherbelegung, laufende Uploads und Synchronisierungen, aktive Share-Links
+sowie CPU-, RAM-, Speicher- und Netzwerkauslastung. Die Admin-Sektionen lassen
+sich ein- und ausklappen. Alle Kennzahlen, Jobs, Nutzer, Share-Links und
+Statusanzeigen sind Mockup-Daten im Frontend. Die Foto-Tags und Beispielwerte
+für Metadaten sind ebenfalls Demo-Daten; das Backend liefert im Foto-DTO aktuell
+Dateiname, Aufnahmedatum, Größe, MIME-Typ und SHA-256. Uploads erscheinen nur
+in der aktuellen Browser-Sitzung und werden nicht in eine Cloud übertragen.
 Automatische Handy-Synchronisierung, echte Admin-Funktionen,
 Profileinstellungen und weitere Aktionen benötigen noch eine Backend-Anbindung.
 

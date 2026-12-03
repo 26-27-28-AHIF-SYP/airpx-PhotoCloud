@@ -57,7 +57,7 @@ export async function uploadPicture(file, onProgress, sha256) {
     xhr.onload = () => {
       if (xhr.status === 401) { clearAccessToken(); onUnauthorized(); }
       if (xhr.status >= 200 && xhr.status < 300) resolve(JSON.parse(xhr.responseText));
-      else reject(new Error(JSON.parse(xhr.responseText || "{}").message || `Upload failed (${xhr.status})`));
+else { let message = ""; try { message = JSON.parse(xhr.responseText || "{}").message; } catch { /* ignore malformed error body */ } reject(new Error(message || `Upload failed (${xhr.status})`)); }
     };
     xhr.onerror = () => reject(new Error("Upload failed. Check your connection."));
     const form = new FormData();

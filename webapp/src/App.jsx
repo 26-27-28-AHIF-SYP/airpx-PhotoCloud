@@ -1,3 +1,4 @@
+import HomePage from "./home/HomePage.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { DashboardLayout } from "./components/DashboardLayout.jsx";
 import { AlbumManagementDialog } from "./components/AlbumManagementDialog.jsx";
@@ -156,6 +157,7 @@ function App() {
     if (!apiClient) return;
     const session = await apiClient.login(email, password);
     window.sessionStorage.setItem(API_SESSION_KEY, JSON.stringify(session));
+    window.history.replaceState({}, "", "/");
     setApiSession(session);
     setDashboardMode("user");
     setApiStatus("loading");
@@ -509,23 +511,31 @@ function App() {
       }
     : null;
 
-  if (!isApiConfigured) {
-    return (
-      <main className="api-login-shell">
-        <section className="api-login-card">
-          <p className="detail-kicker">AIRPX PHOTOCLOUD</p>
-          <h1>Server konfigurieren</h1>
-          <p>
-            Die Web-App benötigt eine API-Adresse. Setze{" "}
-            <code>VITE_API_BASE_URL=/api</code> in <code>webapp/.env.local</code>{" "}
-            und starte den Entwicklungsserver neu.
-          </p>
-        </section>
-      </main>
-    );
-  }
+  if (!apiSession) {
+    if (window.location.pathname === "/login") {
+      if (!isApiConfigured) {
+        return (
+          <main className="api-login-shell">
+            <section className="api-login-card">
+              <p className="detail-kicker">AIRPX PHOTOCLOUD</p>
+              <h1>Server konfigurieren</h1>
+              <p>
+                Die Web-App benötigt eine API-Adresse. Setze{" "}
+                <code>VITE_API_BASE_URL=/api</code> in <code>webapp/.env.local</code>{" "}
+                und starte den Entwicklungsserver neu.
+              </p>
+            </section>
+          </main>
+        );
+      }
+      return <ApiLoginPage onLogin={handleApiLogin} />;
+    }
 
-  if (!apiSession) return <ApiLoginPage onLogin={handleApiLogin} />;
+    if (window.location.pathname === "/register") {
+      window.history.replaceState({}, "", "/login");
+    }
+    return <HomePage loginPath="/login" registerPath="/login" />;
+  }
 
   let page;
   if (apiStatus === "loading") {

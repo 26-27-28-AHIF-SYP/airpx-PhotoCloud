@@ -2284,12 +2284,11 @@ input:focus-visible {
   .upload-feedback > div { grid-template-columns: minmax(0, 1fr) auto; }
   .upload-feedback progress { grid-column: 1 / -1; }
 .app-shell.admin-mode {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 278px;
 }
 
-.admin-mode .left-panel,
 .admin-mode .right-panel {
-  display: none;
+  grid-column: 2;
 }
 
 .admin-mode .main-panel {
@@ -2298,8 +2297,30 @@ input:focus-visible {
 
 .admin-mode .topbar,
 .admin-mode .admin-content {
-  padding-right: clamp(18px, 4vw, 56px);
-  padding-left: clamp(18px, 4vw, 56px);
+  padding-right: clamp(18px, 2.4vw, 36px);
+  padding-left: clamp(18px, 2.4vw, 36px);
+}
+
+.admin-utility-section {
+  margin-top: 24px;
+}
+
+.admin-utility-section .utility-nav {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.admin-utility-section .utility-item.active {
+  background: rgb(217 79 77 / 11%);
+  color: var(--berry-dark);
+}
+
+#admin-overview,
+#admin-users,
+#admin-storage,
+#admin-resources,
+#admin-jobs,
+#admin-shares {
+  scroll-margin-top: 88px;
 }
 
 .admin-overview-grid {
@@ -3058,5 +3079,72 @@ input:focus-visible {
 
   .photo-album-actions {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1240px) {
+  .app-shell.admin-mode {
+    grid-template-columns: minmax(0, 1fr) 244px;
+  }
+}
+
+@media (max-width: 920px) {
+  .app-shell.admin-mode {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-mode .main-panel,
+  .admin-mode .right-panel {
+    grid-column: 1;
+  }
+
+  .admin-mode .right-panel {
+    position: static;
+    display: grid;
+    height: auto;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 15px;
+    padding: 20px;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  .admin-mode .topbar,
+  .admin-mode .admin-content {
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+}
+
+@media (max-width: 680px) {
+  .app-shell.admin-mode {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-mode .main-panel {
+    grid-row: 1;
+  }
+
+  .admin-mode .right-panel {
+    grid-row: 2;
+  }
+
+  .admin-mode .topbar,
+  .admin-mode .admin-content {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .admin-mode .right-panel {
+    padding: 17px 15px 16px;
+  }
+}
+
+@media (max-width: 420px) {
+  .admin-mode .right-panel {
+    padding-right: 11px;
+    padding-left: 11px;
   }
 }

@@ -1,11 +1,13 @@
-import React from "react";
+import React, { useState } from "react";
 import { Icon } from "./Icon.jsx";
 import { latestNotification, utilityActions } from "../data/mockData.js";
 
 function ProfileSidebar({ isAdmin, onUtilityAction, onUpload }) {
+  const [activeAdminSection, setActiveAdminSection] = useState("admin-overview");
+
   return (
     <aside
-      aria-label="Profil und seltene Aktionen"
+      aria-label={isAdmin ? "Administratorprofil und Verwaltung" : "Profil und seltene Aktionen"}
       className={`right-panel ${isAdmin ? "admin-right-panel" : ""}`}
     >
       <section className={`profile-card ${isAdmin ? "admin-profile-card" : ""}`}>
@@ -47,13 +49,49 @@ function ProfileSidebar({ isAdmin, onUtilityAction, onUpload }) {
       )}
 
       {isAdmin ? (
-        <section aria-label="Systemstatus" className="admin-status-card">
-          <span className="admin-status-indicator" />
-          <span>
-            <strong>Systemstatus</strong>
-            <small>Alle Dienste aktiv</small>
-          </span>
-        </section>
+        <>
+          <section aria-label="Systemstatus" className="admin-status-card">
+            <span className="admin-status-indicator" />
+            <span>
+              <strong>Systemstatus</strong>
+              <small>Alle Dienste aktiv</small>
+            </span>
+          </section>
+          <section className="utility-section admin-utility-section">
+            <h2>Serververwaltung</h2>
+            <nav aria-label="Serververwaltung" className="utility-nav">
+              {[
+                ["admin-overview", "Übersicht", "home"],
+                ["admin-users", "Nutzerverwaltung", "shared"],
+                ["admin-storage", "Speicher", "storage"],
+                ["admin-resources", "Serverauslastung", "devices"],
+                ["admin-jobs", "Jobs & Synchronisierung", "upload"],
+                ["admin-shares", "Share-Links", "albums"],
+              ].map(([sectionId, label, icon]) => (
+                <a
+                  aria-current={activeAdminSection === sectionId ? "page" : undefined}
+                  className={`utility-item ${activeAdminSection === sectionId ? "active" : ""}`}
+                  href={`#${sectionId}`}
+                  key={sectionId}
+                  onClick={() => setActiveAdminSection(sectionId)}
+                >
+                  <Icon name={icon} size={18} />
+                  <span>{label}</span>
+                  <Icon className="utility-chevron" name="chevron" size={15} />
+                </a>
+              ))}
+              <button
+                className="utility-item"
+                onClick={() => onUtilityAction("Servereinstellungen")}
+                type="button"
+              >
+                <Icon name="settings" size={18} />
+                <span>Servereinstellungen</span>
+                <Icon className="utility-chevron" name="chevron" size={15} />
+              </button>
+            </nav>
+          </section>
+        </>
       ) : (
         <section className="utility-section">
           <h2>Weitere Optionen</h2>

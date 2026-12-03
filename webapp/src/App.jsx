@@ -1,3 +1,4 @@
+import HomePage from "./home/HomePage.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { clearAccessToken, downloadPicture, findMissingHashes, listAlbums, listPictures, loadPicture, login, setUnauthorizedHandler, uploadPicture } from "./api/client.js";
 
@@ -433,7 +434,7 @@ function App() {
   const recentPhotos = photos.slice(0, 4);
 
   if (!isAuthenticated) {
-    return (
+    if (window.location.pathname === "/login") return (
       <main className="login-page">
         <form aria-labelledby="login-title" className="login-card" onSubmit={handleLogin}>
           <span className="login-brand">airpx<span>cloud</span></span>
@@ -464,6 +465,8 @@ function App() {
         </form>
       </main>
     );
+    if (window.location.pathname === "/register") window.history.replaceState({}, "", "/login");
+    return <HomePage loginPath="/login" registerPath="/login" />;
   }
 
   return (

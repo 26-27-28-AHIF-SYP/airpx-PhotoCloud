@@ -39,7 +39,10 @@ Das Admin-Dashboard ist auf einen kleinen privaten Host ausgerichtet: Es zeigt
 eine sortier- und seitenweise navigierbare Nutzerliste mit Detailansicht,
 Speicherbelegung, laufende Uploads und Synchronisierungen, aktive Share-Links
 sowie CPU-, RAM-, Speicher- und Netzwerkauslastung. Die Admin-Sektionen lassen
-sich ein- und ausklappen. Alle Kennzahlen, Jobs, Nutzer, Share-Links und
+sich ein- und ausklappen. Die rechte Admin-Seitenleiste enthält das Profil und
+Sprunglinks zur Nutzer-, Speicher-, Server-, Job- und Share-Verwaltung.
+Servereinstellungen sind in der Vorschau noch nicht verbunden. Alle Kennzahlen,
+Jobs, Nutzer, Share-Links und
 Statusanzeigen sind Mockup-Daten im Frontend. Die Foto-Tags und Beispielwerte
 für Metadaten sind ebenfalls Demo-Daten; das Backend liefert im Foto-DTO aktuell
 Dateiname, Aufnahmedatum, Größe, MIME-Typ und SHA-256. Uploads erscheinen nur

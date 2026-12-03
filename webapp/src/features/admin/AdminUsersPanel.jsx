@@ -65,6 +65,7 @@ function AdminUsersPanel({
       badge={`${adminUsers.length} Konten`}
       className="admin-users-panel"
       description="Speicher, Mediensammlung und letzter Status"
+      id="admin-users"
       title="Nutzer"
     >
       {selectedAdminUser ? (

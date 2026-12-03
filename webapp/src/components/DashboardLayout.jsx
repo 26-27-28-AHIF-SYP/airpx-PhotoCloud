@@ -22,15 +22,16 @@ function DashboardLayout({
 }) {
   return (
     <div className={`app-shell ${isAdmin ? "admin-mode" : ""}`}>
-      <Sidebar
-        activeView={activeView}
-        albumsOpen={albumsOpen}
-        isAdmin={isAdmin}
-        onSelectAlbum={onSelectAlbum}
-        onShowAllPhotos={onShowAllPhotos}
-        onToggleAlbums={onToggleAlbums}
-        selectedAlbum={selectedAlbum}
-      />
+      {!isAdmin && (
+        <Sidebar
+          activeView={activeView}
+          albumsOpen={albumsOpen}
+          onSelectAlbum={onSelectAlbum}
+          onShowAllPhotos={onShowAllPhotos}
+          onToggleAlbums={onToggleAlbums}
+          selectedAlbum={selectedAlbum}
+        />
+      )}
       <main className="main-panel" id="dashboard">
         <TopBar
           isAdmin={isAdmin}

@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import { Icon } from "./Icon.jsx";
 
-function AdminSection({ title, description, className = "", defaultOpen = true, badge, children }) {
+function AdminSection({ title, description, className = "", defaultOpen = true, badge, id, children }) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   return (
-    <section className={`admin-panel admin-collapsible ${className}`}>
+    <section className={`admin-panel admin-collapsible ${className}`} id={id}>
       <button
         aria-expanded={isOpen}
         className="admin-panel-toggle"

@@ -33,7 +33,7 @@ function AdminDashboard({
 
   return (
           <section aria-label="Admin-Übersicht" className="admin-content">
-            <div className="admin-welcome">
+            <div className="admin-welcome" id="admin-overview">
               <div>
                 <p>PRIVATER PHOTO-CLOUD-HOST</p>
                 <h2>Dein Server läuft.</h2>
@@ -75,6 +75,7 @@ function AdminDashboard({
               />
 
               <AdminSection
+                id="admin-storage"
                 className="storage-panel"
                 description="2,4 TB von 4 TB belegt"
                 title="Speicherauslastung"
@@ -93,6 +94,7 @@ function AdminDashboard({
               </AdminSection>
 
               <AdminSection
+                id="admin-resources"
                 className="admin-resources-panel"
                 description="Ressourcenverbrauch des Hosts"
                 title="Host-Auslastung"
@@ -125,6 +127,7 @@ function AdminDashboard({
                 className="admin-jobs-panel"
                 defaultOpen={false}
                 description="Laufende Uploads und Synchronisierungen"
+                id="admin-jobs"
                 title="Aktuelle Jobs"
               >
                 <div className="admin-jobs-list">
@@ -161,6 +164,7 @@ function AdminDashboard({
                 className="admin-shares-panel"
                 defaultOpen={false}
                 description="Freigaben auf deinem Host"
+                id="admin-shares"
                 title="Aktive Share-Links"
               >
                 <div className="admin-share-list">

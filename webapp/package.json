@@ -16,6 +16,7 @@
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@vitejs/plugin-react": "^4.3.4",
     "vite": "^6.0.7"
   }

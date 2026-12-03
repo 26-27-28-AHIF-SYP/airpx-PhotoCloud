@@ -10,7 +10,9 @@ export default function useScrollProgress(sectionRef) {
         const section = sectionRef.current;
         if (!section) return;
         const rect = section.getBoundingClientRect();
-        progress.current = Math.max(0, Math.min(1, -rect.top / (rect.height - window.innerHeight)));
+        const sectionTop = rect.top + window.scrollY;
+        const travelDistance = rect.height - window.innerHeight;
+        progress.current = Math.max(0, Math.min(1, (window.scrollY - sectionTop) / travelDistance));
       });
     };
     update();

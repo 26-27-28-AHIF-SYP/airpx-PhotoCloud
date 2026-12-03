@@ -4,3 +4,15 @@
 @media(max-width:700px){.hero-artwork{min-height:290px}}
 .hero-scroll-section{height:300vh;position:relative}.hero-sticky-stage{height:100svh;position:sticky;top:0;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:4vw;padding:0 7vw;overflow:hidden}.hero-copy h1{font-size:clamp(48px,7vw,86px);line-height:.98;letter-spacing:-.06em;margin:20px 0}.hero-copy>p:not(.public-kicker){max-width:440px;line-height:1.7;color:#52605a}.hero-artwork{position:relative;min-height: min(60vh,560px);height:100%;display:grid;place-items:center}.hero-artwork>.hero-art{width:100%;height:min(60vh,560px);border-radius:0;background:transparent}.hero-scroll-section.has-3d .hero-art{display:none}.hero-art-3d{position:absolute;inset:0;pointer-events:none}.hero-art-3d canvas{width:100%;height:100%;display:block;pointer-events:none}.hero-chapters{position:absolute;top:calc(100svh + 8vh);left:7vw;width:34vw;display:grid;gap:55vh;color:#52605a;line-height:1.6}.hero-scroll-section:not(.has-3d){height:auto}.hero-scroll-section:not(.has-3d) .hero-sticky-stage{position:relative;height:auto;min-height:570px;padding-top:7vw;padding-bottom:7vw}.hero-scroll-section:not(.has-3d) .hero-chapters{display:none}
 @media(max-width:700px){.hero-sticky-stage{grid-template-columns:1fr;grid-template-rows:auto minmax(240px,40vh);align-content:center;gap:10px;padding:24px 7vw}.hero-copy h1{font-size:48px}.hero-artwork{min-height:32vh}.hero-artwork>.hero-art{height:32vh}.hero-chapters{left:7vw;width:80vw;top:calc(100svh + 5vh);gap:54vh}.hero-scroll-section:not(.has-3d) .hero-sticky-stage{min-height:0;padding:48px 7vw}.hero-scroll-section:not(.has-3d) .hero-artwork{min-height:290px}}
+
+/* Full-bleed scroll-stage composition */
+.hero-sticky-stage{display:block;padding:0;}
+.hero-artwork{position:absolute;inset:0;width:100%;height:100svh;min-height:0;z-index:0;display:block;}
+.hero-art-3d{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;}
+.hero-art-3d canvas{width:100%;height:100%;display:block;pointer-events:none;}
+.hero-copy{position:absolute;z-index:1;left:7vw;top:50%;width:min(38vw,510px);transform:translateY(-50%);}
+.hero-chapters{z-index:1;}
+@media(max-width:700px){.hero-copy{top:8svh;left:7vw;width:86vw;transform:none}.hero-artwork{height:100svh}.hero-chapters{left:7vw;top:calc(100svh + 8vh);width:86vw}}
+.hero-scroll-section{height:250vh}
+
+@media(min-width:701px){.hero-copy h1{font-size:clamp(48px,5.8vw,78px)}}

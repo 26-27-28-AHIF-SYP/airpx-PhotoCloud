@@ -23,5 +23,5 @@ jobs:
     - name: Run tests
       run: swift test -v
     - name: Test iOS app package
-      run: xcodebuild test -scheme airpix-Package -destination 'platform=iOS Simulator,name=iPhone 17'
+      run: xcodebuild test -scheme airpix -destination 'platform=iOS Simulator,name=iPhone 17'
       working-directory: iosApp/airpix

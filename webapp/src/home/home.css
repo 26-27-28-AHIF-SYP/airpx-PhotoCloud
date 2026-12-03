@@ -9,6 +9,7 @@
 .hero-sticky-stage{display:block;padding:0;}
 .hero-artwork{position:absolute;inset:0;width:100%;height:100svh;min-height:0;z-index:0;display:block;}
 .hero-art-3d{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:auto;}
+.hero-art-3d{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;}
 .hero-art-3d canvas{width:100%;height:100%;display:block;pointer-events:none;}
 .hero-copy{position:absolute;z-index:1;left:7vw;top:50%;width:min(38vw,510px);transform:translateY(-50%);}
 .hero-chapters{z-index:1;}
@@ -32,3 +33,4 @@
 .public-trust .get-started-cta{grid-column:1/-1;justify-content:flex-start;padding:12px 0 0;background:transparent}
 .public-home.login-page{display:block;min-height:100vh;padding:0 7vw 48px;place-items:initial}.public-home.login-page>header{position:relative;width:calc(100% + 14vw);margin-left:-7vw;box-sizing:border-box;padding:0 7vw;}
 .register-submit{width:100%;min-height:46px;margin-top:24px;border:0;border-radius:4px;background:#315d4a;color:#fff;font:inherit;font-weight:650;cursor:pointer}.register-submit:focus-visible{outline:3px solid #84ad91;outline-offset:2px}.register-message{padding:10px 12px;border-left:3px solid #315d4a;background:#f2f5ef}
+@media(min-width:701px){.hero-copy h1{font-size:clamp(48px,5.8vw,78px)}}

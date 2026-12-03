@@ -636,6 +636,8 @@ function App() {
         canToggleFavorite={false}
       />
     );
+    if (window.location.pathname === "/register") window.history.replaceState({}, "", "/login");
+    return <HomePage loginPath="/login" registerPath="/login" />;
   }
 
   return (

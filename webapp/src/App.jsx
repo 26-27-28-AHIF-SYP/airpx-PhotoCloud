@@ -636,8 +636,9 @@ function App() {
         canToggleFavorite={false}
       />
     );
-    if (window.location.pathname === "/register") window.history.replaceState({}, "", "/login");
-    return <HomePage loginPath="/login" registerPath="/login" />;
+    if (window.location.pathname === "/register") return <RegisterPage loginPath="/login" />;
+    if (window.location.pathname.replace(/\/$/, "") === "/getstarted") return <GettingStartedPage />;
+    return <HomePage loginPath="/login" registerPath="/register" gettingStartedPath="/getstarted/" />;
   }
 
   return (

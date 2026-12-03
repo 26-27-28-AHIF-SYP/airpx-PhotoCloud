@@ -1,4 +1,6 @@
 import HomePage from "./home/HomePage.jsx";
+import RegisterPage from "./home/RegisterPage.jsx";
+import GettingStartedPage from "./home/GettingStartedPage.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { DashboardLayout } from "./components/DashboardLayout.jsx";
 import { AlbumManagementDialog } from "./components/AlbumManagementDialog.jsx";
@@ -512,7 +514,8 @@ function App() {
     : null;
 
   if (!apiSession) {
-    if (window.location.pathname === "/login") {
+    const publicPath = window.location.pathname.replace(/\/$/, "") || "/";
+    if (publicPath === "/login") {
       if (!isApiConfigured) {
         return (
           <main className="api-login-shell">
@@ -531,10 +534,9 @@ function App() {
       return <ApiLoginPage onLogin={handleApiLogin} />;
     }
 
-    if (window.location.pathname === "/register") {
-      window.history.replaceState({}, "", "/login");
-    }
-    return <HomePage loginPath="/login" registerPath="/login" />;
+    if (publicPath === "/register") return <RegisterPage loginPath="/login" />;
+    if (publicPath === "/getstarted") return <GettingStartedPage />;
+    return <HomePage loginPath="/login" registerPath="/register" gettingStartedPath="/getstarted/" />;
   }
 
   let page;

@@ -1,4 +1,4 @@
-# AirPx PhotoCloud Web
+# AirPx PhotoCloud
 
 Responsive React/Vite client for signing in and viewing, uploading, and downloading
 the authenticated user's photos. Bearer tokens stay in memory and are discarded

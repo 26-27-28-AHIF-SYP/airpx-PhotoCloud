@@ -12,12 +12,19 @@
 
 ## Photo sync contract
 
-Both mobile clients use the backend API. The flow is: authenticate with
+The Android and iOS clients use the backend API to authenticate with
 `POST /api/auth/login`, compute local SHA-256 hashes, check missing hashes with
 `POST /api/pictures/missing`, upload missing files as multipart `POST /api/pictures`,
 then refresh the user's list with `GET /api/pictures`. Pictures and stored files are
 owned by the authenticated user. Do not document planned sharing, AI, or
 end-to-end encryption as implemented unless the code confirms it.
+
+The web app also authenticates with `POST /api/auth/login` and uses the
+`/api/pictures` routes for listing, duplicate checks, upload, and authenticated
+original-file reads. `GET /api/albums` requires a bearer token and returns only
+the authenticated user's albums. Album creation/editing and sharing are not
+available through the API. The web app's Admin dashboard is an authenticated UI
+mockup; the backend has no admin roles or admin endpoints.
 
 ## Build and test commands
 
@@ -53,6 +60,10 @@ authorization.
 - Every commit must end with these trailers, separated from its body by one
   blank line:
 
+  ```text
+  Co-authored-by: Claude <noreply@anthropic.com>
+  Co-authored-by: Codex <noreply@openai.com>
+  ```
 
 - Never commit `.env`, credentials, tokens, build output, or generated files.
   Use `.env.example` for documented variable changes.

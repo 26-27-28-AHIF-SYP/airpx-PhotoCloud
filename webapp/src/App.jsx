@@ -1,5 +1,8 @@
-import React, { useMemo, useRef, useState } from "react";
-import { clearAccessToken, listPictures, login } from "./api/client.js";
+import HomePage from "./home/HomePage.jsx";
+import RegisterPage from "./home/RegisterPage.jsx";
+import GettingStartedPage from "./home/GettingStartedPage.jsx";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { clearAccessToken, downloadPicture, findMissingHashes, listAlbums, listPictures, loadPicture, login, setUnauthorizedHandler, uploadPicture } from "./api/client.js";
 
 const iconPaths = {
   home: "M3 10.5 12 3l9 7.5M5.5 9v11h13V9M9 20v-6h6v6",
@@ -27,6 +30,7 @@ const iconPaths = {
     "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4",
   more: "M5 12h.01M12 12h.01M19 12h.01",
   edit: "m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z",
+  download: "M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3",
 };
 
 function Icon({ name, size = 20, className = "" }) {
@@ -48,193 +52,22 @@ function Icon({ name, size = 20, className = "" }) {
   );
 }
 
-const albumTree = [
-  {
-    id: "family",
-    name: "Familie",
-    children: [
-      { id: "family-2026", name: "Familienzeit", children: [] },
-      { id: "children", name: "Kinder", children: [] },
-    ],
-  },
-  {
-    id: "travel",
-    name: "Reisen",
-    children: [
-      {
-        id: "tyrol",
-        name: "Sommer in Tirol",
-        children: [{ id: "mountain-lake", name: "Am See", children: [] }],
-      },
-      { id: "weekend", name: "Wochenendtrips", children: [] },
-    ],
-  },
-  { id: "everyday", name: "Alltag", children: [] },
-];
-
-const initialPhotos = [
-  {
-    id: 1,
-    title: "Morgen am See",
-    albumId: "mountain-lake",
-    date: "Heute",
-    image:
-      "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1000&q=85",
-    favorite: true,
-  },
-  {
-    id: 2,
-    title: "Ein ruhiger Weg",
-    albumId: "everyday",
-    date: "Gestern",
-    image:
-      "https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1000&q=85",
-    favorite: false,
-  },
-  {
-    id: 3,
-    title: "Bergluft",
-    albumId: "tyrol",
-    date: "12. Oktober",
-    image:
-      "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1000&q=85",
-    favorite: true,
-  },
-  {
-    id: 4,
-    title: "Goldene Stunde",
-    albumId: "weekend",
-    date: "10. Oktober",
-    image:
-      "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1000&q=85",
-    favorite: false,
-    shared: true,
-    sharedAlbumId: "weekend",
-    sharedBy: "Lukas",
-  },
-  {
-    id: 5,
-    title: "Ein Nachmittag zusammen",
-    albumId: "family-2026",
-    date: "8. Oktober",
-    image:
-      "https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&fit=crop&w=1000&q=85",
-    favorite: true,
-  },
-  {
-    id: 6,
-    title: "Am Waldrand",
-    albumId: "tyrol",
-    date: "7. Oktober",
-    image:
-      "https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1000&q=85",
-    favorite: false,
-    shared: true,
-    sharedAlbumId: "tyrol",
-    sharedBy: "Mia",
-  },
-  {
-    id: 7,
-    title: "Kleine Entdecker",
-    albumId: "children",
-    date: "5. Oktober",
-    image:
-      "https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=1000&q=85",
-    favorite: false,
-  },
-  {
-    id: 8,
-    title: "Bergpfad",
-    albumId: "weekend",
-    date: "3. Oktober",
-    image:
-      "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1000&q=85",
-    favorite: false,
-  },
-  {
-    id: 9,
-    title: "Abendlicht",
-    albumId: "everyday",
-    date: "1. Oktober",
-    image:
-      "https://images.unsplash.com/photo-1473116763249-2faaef81ccda?auto=format&fit=crop&w=1000&q=85",
-    favorite: true,
-  },
-  {
-    id: 10,
-    title: "Unser Lieblingsplatz",
-    albumId: "family-2026",
-    date: "28. September",
-    image:
-      "https://images.unsplash.com/photo-1478131143081-80f7f84ca84d?auto=format&fit=crop&w=1000&q=85",
-    favorite: false,
-    shared: true,
-    sharedAlbumId: "family-2026",
-    sharedBy: "Anna",
-  },
-  {
-    id: 11,
-    title: "Nebel im Tal",
-    albumId: "tyrol",
-    date: "24. September",
-    image:
-      "https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=1000&q=85",
-    favorite: false,
-  },
-  {
-    id: 12,
-    title: "Unterwegs",
-    albumId: "weekend",
-    date: "20. September",
-    image:
-      "https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1000&q=85",
-    favorite: true,
-  },
-];
-
-function toGalleryPhoto(picture, index) {
+function toGalleryPhoto(picture) {
   const capturedAt = picture.capturedAt ? new Date(picture.capturedAt) : null;
-  const fallbackThumbnail = initialPhotos[index % initialPhotos.length];
-
   return {
     id: picture.id,
+    filename: picture.filename,
     title: (picture.filename || `Foto ${picture.id}`).replace(/\.[^.]+$/, ""),
     date: capturedAt && !Number.isNaN(capturedAt.valueOf())
       ? capturedAt.toLocaleDateString("de-AT")
       : "Datum unbekannt",
     albumId: null,
-    image: fallbackThumbnail.image,
+    image: null,
+    original: picture,
     favorite: false,
     shared: false,
   };
 }
-
-const recentlySharedAlbums = [
-  {
-    id: "family-2026",
-    name: "Familienzeit",
-    sharedBy: "Anna",
-    activity: "vor 2 Std. geteilt",
-    image:
-      "https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&fit=crop&w=700&q=80",
-  },
-  {
-    id: "weekend",
-    name: "Wochenendtrips",
-    sharedBy: "Lukas",
-    activity: "gestern geteilt",
-    image:
-      "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=700&q=80",
-  },
-  {
-    id: "tyrol",
-    name: "Sommer in Tirol",
-    sharedBy: "Mia",
-    activity: "vor 3 Tagen geteilt",
-    image:
-      "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=700&q=80",
-  },
-];
 
 const utilityActions = [
   { label: "Fotos hinzufügen", icon: "upload", upload: true },
@@ -244,16 +77,11 @@ const utilityActions = [
   { label: "Hilfe & Support", icon: "help" },
 ];
 
-const latestNotification = {
-  title: "Anna hat neue Fotos geteilt",
-  detail: "Familienzeit · vor 2 Std.",
-};
-
 const adminMetrics = [
-  { label: "Aktive Jobs", value: "2", change: "1 Upload · 1 Sync", icon: "upload" },
-  { label: "Nutzer", value: "8", change: "6 aktiv · 2 offline", icon: "shared" },
-  { label: "Aktive Share-Links", value: "3", change: "Alle erreichbar", icon: "albums" },
-  { label: "Systemstatus", value: "Online", change: "Seit 14 Tagen aktiv", icon: "devices" },
+  { label: "Beispiel-Jobs", value: "2", change: "Demo: Upload · Sync", icon: "upload" },
+  { label: "Beispiel-Nutzer", value: "8", change: "Demo: 6 aktiv · 2 offline", icon: "shared" },
+  { label: "Beispiel-Freigaben", value: "3", change: "Keine echten Links", icon: "albums" },
+  { label: "Beispielstatus", value: "Demo", change: "Keine Live-Messung", icon: "devices" },
 ];
 
 const adminUsers = [
@@ -280,25 +108,6 @@ const adminResources = [
   { label: "Speicherplatz", detail: "2,4 von 4 TB", value: "60 %", percent: 60, color: "disk" },
   { label: "Netzwerk", detail: "Upload / Download", value: "42 / 128 Mb/s", percent: 47, color: "network" },
 ];
-
-function collectAlbumIds(album) {
-  return [
-    album.id,
-    ...album.children.flatMap((child) => collectAlbumIds(child)),
-  ];
-}
-
-function getAlbumIds(albumId, albums) {
-  for (const candidate of albums) {
-    if (candidate.id === albumId) {
-      return collectAlbumIds(candidate);
-    }
-
-    const childIds = getAlbumIds(albumId, candidate.children);
-    if (childIds.length) return childIds;
-  }
-  return [];
-}
 
 function getAlbumName(albumId, albums) {
   for (const album of albums) {
@@ -339,11 +148,39 @@ function AlbumTree({ albums, depth = 0, onSelect, selectedAlbum }) {
   });
 }
 
-function PhotoCard({ photo, onFavorite }) {
+function PhotoImage({ photo, className, alt = photo.title }) {
+  const [src, setSrc] = useState("");
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    let objectUrl;
+    let observer;
+    const load = () => {
+      observer?.disconnect();
+      loadPicture(photo.original).then((url) => {
+        objectUrl = url;
+        if (active) setSrc(url);
+        else URL.revokeObjectURL(url);
+      }).catch(() => { if (active) setFailed(true); });
+    };
+    if (typeof IntersectionObserver === "undefined") load();
+    else {
+      observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) load(); });
+      if (imageRef.current) observer.observe(imageRef.current);
+    }
+    return () => { active = false; observer?.disconnect(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [photo.id]);
+  const imageRef = useRef(null);
+  return src ? <img alt={alt} className={className} loading="lazy" src={src} /> : <div aria-label={failed ? `${photo.title} konnte nicht geladen werden` : `${photo.title} wird geladen`} className={`${className} photo-image-placeholder`} ref={imageRef} role="img" />;
+}
+
+function PhotoCard({ photo, onFavorite, onDownload, onOpen }) {
   return (
     <article className="photo-card">
       <div className="photo-image-wrap">
-        <img alt={photo.title} className="photo-image" loading="lazy" src={photo.image} />
+        <button className="photo-open" onClick={() => onOpen(photo)} type="button" aria-label={`${photo.title} öffnen`}>
+          <PhotoImage className="photo-image" photo={photo} />
+        </button>
         <button
           aria-label={
             photo.favorite
@@ -356,7 +193,9 @@ function PhotoCard({ photo, onFavorite }) {
         >
           <Icon name="heart" size={18} />
         </button>
+        <button aria-label={`${photo.title} herunterladen`} className="photo-download" onClick={() => onDownload(photo)} type="button"><Icon name="download" size={17} /></button>
       </div>
+      <div className="photo-card-caption"><strong>{photo.title}</strong><span>{photo.date}</span></div>
     </article>
   );
 }
@@ -364,7 +203,7 @@ function PhotoCard({ photo, onFavorite }) {
 function OverviewPhoto({ photo, onOpen, context }) {
   return (
     <button className="overview-photo" onClick={onOpen} type="button">
-      <img alt="" loading="lazy" src={photo.image} />
+      <PhotoImage alt="" className="overview-photo-image" photo={photo} />
       <span className="overview-photo-info">
         <strong>{photo.title}</strong>
         {context ? (
@@ -380,51 +219,67 @@ function OverviewPhoto({ photo, onOpen, context }) {
   );
 }
 
-function SharedAlbumCard({ album, onOpen }) {
-  return (
-    <button
-      className="shared-album-card"
-      onClick={onOpen}
-      style={{ "--album-cover": `url("${album.image}")` }}
-      type="button"
-    >
-      <span aria-hidden="true" className="shared-album-cover" />
-      <span className="shared-album-info">
-        <strong>{album.name}</strong>
-        <span>Von {album.sharedBy}</span>
-        <span className="shared-album-activity">{album.activity}</span>
-      </span>
-      <Icon className="shared-album-chevron" name="chevron" size={16} />
-    </button>
-  );
-}
-
 function App() {
   const [photos, setPhotos] = useState([]);
+  const [albums, setAlbums] = useState([]);
+  const [photoTotal, setPhotoTotal] = useState(0);
+  const [page, setPage] = useState(1);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [loginError, setLoginError] = useState("");
+  const [libraryError, setLibraryError] = useState("");
   const [search, setSearch] = useState("");
   const [activeView, setActiveView] = useState("overview");
   const [selectedAlbum, setSelectedAlbum] = useState(null);
   const [albumsOpen, setAlbumsOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [uploadItems, setUploadItems] = useState([]);
+  const [selectedPhoto, setSelectedPhoto] = useState(null);
+  const [selectedPhotoUrl, setSelectedPhotoUrl] = useState("");
   const uploadInput = useRef(null);
+  const albumTree = useMemo(() => albums.map((album) => ({ id: String(album.id), name: album.name, children: [] })), [albums]);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setIsAuthenticated(false);
+      setPhotos([]);
+      setAlbums([]);
+      setIsAdmin(false);
+      setUploadItems([]);
+      setSelectedPhoto(null);
+      setPhotoTotal(0);
+      setLoginError("Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.");
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!selectedPhoto) { setSelectedPhotoUrl(""); return; }
+    let active = true;
+    let objectUrl;
+    loadPicture(selectedPhoto.original).then((url) => {
+      objectUrl = url;
+      if (active) setSelectedPhotoUrl(url);
+      else URL.revokeObjectURL(url);
+    }).catch((error) => showNotice(error.message));
+    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [selectedPhoto?.id]);
+
+  useEffect(() => {
+    if (!selectedPhoto) return;
+    const close = (event) => { if (event.key === "Escape") setSelectedPhoto(null); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [selectedPhoto]);
 
   const visiblePhotos = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("de");
-    const selectedAlbumIds = selectedAlbum
-      ? getAlbumIds(selectedAlbum, albumTree)
-      : null;
-
     return photos.filter((photo) => {
       const matchesSearch =
         !query || photo.title.toLocaleLowerCase("de").includes(query);
-      const matchesAlbum =
-        !selectedAlbumIds || selectedAlbumIds.includes(photo.albumId);
+      const matchesAlbum = !selectedAlbum;
       const matchesView =
         activeView === "favorites"
           ? photo.favorite
@@ -449,12 +304,13 @@ function App() {
 
     try {
       await login(loginEmail, loginPassword);
+      setIsAdmin(false);
       setIsAuthenticated(true);
       setLoginPassword("");
       try {
-        const pictures = await listPictures();
-        setPhotos(pictures.map(toGalleryPhoto));
+        await refreshLibrary();
       } catch (error) {
+        setLibraryError(error.message || "Fotos konnten nicht geladen werden.");
         showNotice(error.message || "Fotos konnten nicht geladen werden.");
       }
     } catch (error) {
@@ -464,12 +320,38 @@ function App() {
     }
   };
 
+  const refreshLibrary = async () => {
+    setLibraryError("");
+    const [result, nextAlbums] = await Promise.all([listPictures(1), listAlbums()]);
+    setPhotos(result.pictures.map(toGalleryPhoto));
+    setPhotoTotal(result.total);
+    setPage(1);
+    setAlbums(nextAlbums.map((album) => ({ ...album, id: String(album.id) })));
+  };
+
+  const loadMorePhotos = async () => {
+    setIsLoading(true);
+    try {
+      const result = await listPictures(page + 1);
+      setPhotos((current) => [...current, ...result.pictures.map(toGalleryPhoto)]);
+      setPhotoTotal(result.total);
+      setPage(page + 1);
+    } catch (error) { setLibraryError(error.message || "Fotos konnten nicht geladen werden."); showNotice(error.message || "Fotos konnten nicht geladen werden."); }
+    finally { setIsLoading(false); }
+  };
+
   const handleLogout = () => {
     clearAccessToken();
     setIsAuthenticated(false);
+    setIsAdmin(false);
     setPhotos([]);
+    setAlbums([]);
+    setPhotoTotal(0);
+    setUploadItems([]);
+    setSelectedPhoto(null);
     setLoginPassword("");
     setLoginError("");
+    setLibraryError("");
   };
 
   const showAllPhotos = (view = "overview") => {
@@ -478,16 +360,11 @@ function App() {
     setActiveView(view);
   };
 
-  const openSharedAlbum = (albumId) => {
-    setSelectedAlbum(albumId);
-    setSearch("");
-    setActiveView("shared");
-  };
-
   const selectAlbum = (albumId) => {
     setSelectedAlbum(albumId);
     setSearch("");
     setActiveView("overview");
+    showNotice("Die aktuelle Foto-API liefert keine Zuordnung zu Alben.");
   };
 
   const toggleFavorite = (photoId) => {
@@ -496,34 +373,41 @@ function App() {
         photo.id === photoId ? { ...photo, favorite: !photo.favorite } : photo,
       ),
     );
+    showNotice("Favoriten werden nur lokal angezeigt und nicht vom Backend gespeichert.");
   };
 
-  const handleUpload = (event) => {
+  const handleUpload = async (event) => {
     const files = Array.from(event.target.files ?? []);
     if (!files.length) return;
-
-    const newPhotos = files
-      .filter((file) => file.type.startsWith("image/"))
-      .map((file, index) => ({
-        id: Date.now() + index,
-        title: file.name.replace(/\.[^.]+$/, ""),
-        albumId: "everyday",
-        date: "Gerade eben",
-        image: URL.createObjectURL(file),
-        favorite: false,
-      }));
-
-    if (!newPhotos.length) {
-      showNotice("Bitte wähle eine Bilddatei aus.");
-    } else {
-      setPhotos((current) => [...newPhotos, ...current]);
-      showAllPhotos();
-      showNotice(
-        `${newPhotos.length} ${newPhotos.length === 1 ? "Foto" : "Fotos"} lokal hinzugefügt.`,
-      );
-    }
-
+    const items = files.map((file) => ({ name: file.name, progress: 0, error: "Wird geprüft …" }));
+    setUploadItems(items);
     event.target.value = "";
+    const hashes = await Promise.all(files.map(async (file) => {
+      try { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()))].map((byte) => byte.toString(16).padStart(2, "0")).join(""); }
+      catch { return null; }
+    }));
+    let missing = new Set(hashes.filter(Boolean));
+    try { missing = new Set(await findMissingHashes(hashes.filter(Boolean))); }
+    catch (error) { showNotice(error.message || "Duplikate konnten nicht geprüft werden."); }
+    const nextItems = [...items];
+    for (let index = 0; index < files.length; index += 1) {
+      const file = files[index];
+      const hash = hashes[index];
+      if (!file.type.startsWith("image/")) { nextItems[index] = { ...nextItems[index], error: "Kein unterstütztes Bildformat." }; setUploadItems([...nextItems]); continue; }
+      if (hash && !missing.has(hash)) { nextItems[index] = { ...nextItems[index], progress: 100, error: "Bereits vorhanden – übersprungen." }; setUploadItems([...nextItems]); continue; }
+      nextItems[index] = { ...nextItems[index], error: "Upload läuft …" }; setUploadItems([...nextItems]);
+      try {
+        await uploadPicture(file, (progress) => { nextItems[index] = { ...nextItems[index], progress }; setUploadItems([...nextItems]); }, hash);
+        nextItems[index] = { ...nextItems[index], progress: 100, error: "Hochgeladen." };
+      } catch (error) { nextItems[index] = { ...nextItems[index], error: error.message }; }
+      setUploadItems([...nextItems]);
+    }
+    await refreshLibrary().catch((error) => { setLibraryError(error.message || "Fotos konnten nicht geladen werden."); showNotice(error.message); });
+  };
+
+  const handleDownload = async (photo) => {
+    try { await downloadPicture(photo.original); }
+    catch (error) { showNotice(error.message || "Download fehlgeschlagen."); }
   };
 
   const handleUtilityAction = (label) => {
@@ -550,12 +434,12 @@ function App() {
 
   const showOverview = activeView === "overview" && !selectedAlbum && !search.trim();
   const recentPhotos = photos.slice(0, 4);
-  const recentSharedPhotos = photos.filter((photo) => photo.shared).slice(0, 3);
 
   if (!isAuthenticated) {
-    return (
-      <main className="login-page">
-        <form aria-labelledby="login-title" className="login-card" onSubmit={handleLogin}>
+    if (window.location.pathname === "/login") return (
+      <main className="public-home login-page">
+        <header><a className="public-logo" href="/">airpx<span>cloud</span></a><a href="/register">Registrieren</a></header>
+        <form aria-labelledby="login-title" className="login-card setup-card" onSubmit={handleLogin}>
           <span className="login-brand">airpx<span>cloud</span></span>
           <h1 id="login-title">Bei PhotoCloud anmelden</h1>
           <p>Melde dich mit deinem PhotoCloud-Konto an, um deine Fotos zu sehen.</p>
@@ -584,6 +468,9 @@ function App() {
         </form>
       </main>
     );
+    if (window.location.pathname === "/register") return <RegisterPage loginPath="/login" />;
+    if (window.location.pathname.replace(/\/$/, "") === "/getstarted") return <GettingStartedPage />;
+    return <HomePage loginPath="/login" registerPath="/register" gettingStartedPath="/getstarted/" />;
   }
 
   return (
@@ -654,7 +541,7 @@ function App() {
               size={15}
             />
           </button>
-          {albumsOpen && (
+          {albumsOpen && (albums.length ? (
             <div aria-label="Alben" className="album-tree">
               <AlbumTree
                 albums={albumTree}
@@ -662,7 +549,7 @@ function App() {
                 selectedAlbum={selectedAlbum}
               />
             </div>
-          )}
+          ) : <p className="album-empty">Keine eigenen Alben.</p>)}
         </nav>}
 
         {!isAdmin && <div className="sidebar-bottom">
@@ -674,7 +561,7 @@ function App() {
           >
             <Icon name="shared" size={19} />
             <span>Teilen</span>
-            <span className="nav-count">{recentlySharedAlbums.length}</span>
+            <span className="nav-count">0</span>
           </button>
         </div>}
       </aside>
@@ -695,7 +582,7 @@ function App() {
                 />
               </label>
             )}
-            <div aria-label="Dashboard-Vorschau wechseln" className="role-switch" role="group">
+            <div aria-label="Nutzer- oder Admin-Demoansicht wechseln" className="role-switch" role="group">
               <button
                 aria-pressed={!isAdmin}
                 className={!isAdmin ? "selected" : ""}
@@ -716,17 +603,35 @@ function App() {
           </div>
         </header>
 
+        <input
+          accept="image/jpeg,image/png,image/webp"
+          aria-label="Fotos zum Hochladen auswählen"
+          className="visually-hidden"
+          multiple
+          onChange={handleUpload}
+          ref={uploadInput}
+          type="file"
+        />
+        {uploadItems.length > 0 && <div className="upload-feedback" aria-live="polite">
+          {uploadItems.map((item, index) => <div key={`${item.name}-${index}`}><strong>{item.name}</strong><span>{item.error}</span><progress max="100" value={item.progress} /></div>)}
+        </div>}
+        {libraryError && <p className="library-error" role="alert">{libraryError} <button onClick={() => refreshLibrary().catch((error) => setLibraryError(error.message))} type="button">Erneut versuchen</button></p>}
+
         {isLoading && <p aria-live="polite" className="photo-loading">Fotos werden geladen …</p>}
 
         {isAdmin ? (
           <section aria-label="Admin-Übersicht" className="admin-content">
+            <div className="admin-demo-banner" role="note">
+              <strong>Demo / Mockdaten</strong>
+              <span>Diese Vorschau ist nicht mit einem Admin-Backend verbunden. Nutzer, Jobs, Freigaben und Kennzahlen sind Beispieldaten.</span>
+            </div>
             <div className="admin-welcome">
               <div>
-                <p>PRIVATER PHOTO-CLOUD-HOST</p>
-                <h2>Dein Server läuft.</h2>
-                <span>Systemstatus und aktuelle Aktivitäten auf einen Blick.</span>
+                <p>ADMINISTRATIONS-VORSCHAU</p>
+                <h2>Beispiel-Dashboard</h2>
+                <span>Illustrative Inhalte, keine Live-Systemdaten.</span>
               </div>
-              <span className="host-online"><i /> Online <span>· seit 14 Tagen</span></span>
+              <span className="admin-demo-pill">Demo-Daten</span>
             </div>
 
             <div className="admin-metrics">
@@ -746,10 +651,10 @@ function App() {
               <section aria-labelledby="admin-jobs-title" className="admin-panel admin-jobs-panel">
                 <div className="admin-panel-heading">
                   <div>
-                    <h2 id="admin-jobs-title">Aktuelle Jobs</h2>
-                    <span>Laufende Uploads und Synchronisierungen</span>
+                    <h2 id="admin-jobs-title">Beispieljobs</h2>
+                    <span>Beispielhafte Uploads und Synchronisierungen</span>
                   </div>
-                  <span className="admin-panel-count">{adminJobs.length} aktiv</span>
+                  <span className="admin-panel-count">{adminJobs.length} Beispiele</span>
                 </div>
                 <div className="admin-jobs-list">
                   {adminJobs.map((job) => (
@@ -783,10 +688,10 @@ function App() {
               <section aria-labelledby="admin-shares-title" className="admin-panel admin-shares-panel">
                 <div className="admin-panel-heading">
                   <div>
-                    <h2 id="admin-shares-title">Aktive Share-Links</h2>
-                    <span>Freigaben auf deinem Host</span>
+                    <h2 id="admin-shares-title">Beispiel-Share-Links</h2>
+                    <span>Beispiel-Freigaben, keine echten Links</span>
                   </div>
-                  <span className="admin-panel-count">{adminShareLinks.length} aktiv</span>
+                  <span className="admin-panel-count">{adminShareLinks.length} Beispiele</span>
                 </div>
                 <div className="admin-share-list">
                   {adminShareLinks.map((share) => (
@@ -808,8 +713,8 @@ function App() {
               <section aria-labelledby="admin-resources-title" className="admin-panel admin-resources-panel">
                 <div className="admin-panel-heading">
                   <div>
-                    <h2 id="admin-resources-title">Host-Auslastung</h2>
-                    <span>Ressourcenverbrauch in Echtzeit</span>
+                    <h2 id="admin-resources-title">Beispiel-Host-Auslastung</h2>
+                    <span>Beispielwerte, keine Messwerte</span>
                   </div>
                   <Icon name="devices" size={19} />
                 </div>
@@ -840,10 +745,10 @@ function App() {
             <section aria-labelledby="admin-users-title" className="admin-panel admin-users-panel">
               <div className="admin-panel-heading">
                 <div>
-                  <h2 id="admin-users-title">Nutzer</h2>
-                  <span>Konten und letzter bekannter Status</span>
+                  <h2 id="admin-users-title">Beispiel-Nutzer</h2>
+                  <span>Beispielkonten, keine echten Nutzer</span>
                 </div>
-                <span className="admin-panel-count">8 Konten</span>
+                <span className="admin-panel-count">8 Demo-Konten</span>
               </div>
               <div className="admin-user-list">
                 {adminUsers.map((user) => (
@@ -866,17 +771,9 @@ function App() {
           <section aria-labelledby="all-shared-albums-title" className="shared-library">
             <div className="shared-library-heading">
               <h2 id="all-shared-albums-title">Alle geteilten Alben</h2>
-              <span>{recentlySharedAlbums.length} Alben</span>
+              <span>Backend-Unterstützung fehlt</span>
             </div>
-            <div className="shared-library-grid">
-              {recentlySharedAlbums.map((album) => (
-                <SharedAlbumCard
-                  album={album}
-                  key={album.id}
-                  onOpen={() => openSharedAlbum(album.id)}
-                />
-              ))}
-            </div>
+            <p className="empty-state">Freigaben werden von der aktuellen API noch nicht unterstützt.</p>
           </section>
         ) : showOverview ? (
           <section aria-label="Übersicht" className="overview-content">
@@ -892,13 +789,13 @@ function App() {
                 </button>
               </div>
               <div className="overview-photo-grid">
-                {recentPhotos.map((photo) => (
+                {recentPhotos.length ? recentPhotos.map((photo) => (
                   <OverviewPhoto
                     key={photo.id}
                     onOpen={() => showAllPhotos("photos")}
                     photo={photo}
                   />
-                ))}
+                )) : <p className="data-empty">Deine Fotos erscheinen hier nach dem ersten Upload.</p>}
               </div>
             </section>
 
@@ -916,35 +813,19 @@ function App() {
                   Alle geteilten Alben <Icon name="chevron" size={15} />
                 </button>
               </div>
-              <div className="overview-photo-grid">
-                {recentSharedPhotos.map((photo) => (
-                  <OverviewPhoto
-                    key={photo.id}
-                    context={`${recentlySharedAlbums.find((album) => album.id === photo.sharedAlbumId)?.name ?? "Geteiltes Album"} · von ${photo.sharedBy}`}
-                    onOpen={() => openSharedAlbum(photo.sharedAlbumId)}
-                    photo={photo}
-                  />
-                ))}
-              </div>
+              <div className="overview-photo-grid"><p className="data-empty">Geteilte Fotos sind mit der aktuellen API noch nicht verfügbar.</p></div>
             </section>
           </section>
         ) : (
           <section aria-label={pageTitle} className="gallery">
-          <input
-            accept="image/*"
-            aria-label="Fotos zum Hochladen auswählen"
-            className="visually-hidden"
-            multiple
-            onChange={handleUpload}
-            ref={uploadInput}
-            type="file"
-          />
           {visiblePhotos.length ? (
             <div className="photo-grid">
               {visiblePhotos.map((photo) => (
                 <PhotoCard
                   key={photo.id}
                   onFavorite={toggleFavorite}
+                  onDownload={handleDownload}
+                  onOpen={setSelectedPhoto}
                   photo={photo}
                 />
               ))}
@@ -952,9 +833,11 @@ function App() {
           ) : (
             <div className="empty-state">
               <Icon name="photos" size={24} />
-              <strong>{isLoading ? "Fotos werden geladen …" : "Keine Fotos gefunden"}</strong>
+              <strong>{isLoading ? "Fotos werden geladen …" : selectedAlbum ? "Album-Zuordnung nicht verfügbar" : "Keine Fotos gefunden"}</strong>
+              {selectedAlbum && <span>Die aktuelle API liefert keine Fotozuordnung zu Alben.</span>}
             </div>
           )}
+          {!selectedAlbum && photos.length < photoTotal && <button className="load-more-button" disabled={isLoading} onClick={loadMorePhotos} type="button">{isLoading ? "Lädt …" : "Mehr Fotos laden"}</button>}
           </section>
         )}
       </main>
@@ -973,33 +856,24 @@ function App() {
             </button>
           </div>
           <div className="profile-info">
-            <h2>Bastian M.</h2>
-            <span>{isAdmin ? "Administrator" : "@bastian"}</span>
+            <h2>{loginEmail.split("@")[0]}</h2>
+            <span>{isAdmin ? "Admin-Demo" : loginEmail}</span>
           </div>
         </section>
 
         {!isAdmin && <section aria-label="Benachrichtigungen" className="notification-card">
           <div className="notification-card-icon">
             <Icon name="bell" size={18} />
-            {latestNotification && <span />}
           </div>
           <div className="notification-card-copy">
             <strong>Benachrichtigungen</strong>
-            {latestNotification ? (
-              <>
-                <span>{latestNotification.title}</span>
-                <span className="notification-detail">{latestNotification.detail}</span>
-              </>
-            ) : (
-              <span>Alles auf dem neuesten Stand.</span>
-            )}
+            <span>Freigaben und Benachrichtigungen sind noch nicht angebunden.</span>
           </div>
         </section>}
 
         {isAdmin ? (
           <section aria-label="Systemstatus" className="admin-status-card">
-            <span className="admin-status-indicator" />
-            <span><strong>Systemstatus</strong><small>Alle Dienste aktiv</small></span>
+            <span><strong>Demo / Mockdaten</strong><small>Kein echter Systemstatus</small></span>
           </section>
         ) : <section className="utility-section">
           <h2>Weitere Optionen</h2>
@@ -1038,6 +912,11 @@ function App() {
           {notice}
         </div>
       )}
+      {selectedPhoto && <div aria-label={selectedPhoto.title} aria-modal="true" className="photo-lightbox" onClick={() => setSelectedPhoto(null)} role="dialog">
+        <button aria-label="Foto schließen" className="photo-lightbox-close" onClick={() => setSelectedPhoto(null)} type="button">×</button>
+        {selectedPhotoUrl ? <img alt={selectedPhoto.filename} onClick={(event) => event.stopPropagation()} src={selectedPhotoUrl} /> : <span>Foto wird geladen …</span>}
+        <div className="photo-lightbox-footer" onClick={(event) => event.stopPropagation()}><strong>{selectedPhoto.filename}</strong><button onClick={() => handleDownload(selectedPhoto)} type="button"><Icon name="download" size={17} /> Original herunterladen</button></div>
+      </div>}
     </div>
   );
 }

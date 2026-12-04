@@ -1,52 +1,36 @@
-# AirPX PhotoCloud – Dashboard
+# AirPx PhotoCloud
 
-Die Web-App ist aktuell bewusst auf eine einzelne, responsive Dashboard-Seite
-beschränkt. Sie verwendet React mit Vite; es gibt keine zusätzlichen
-Frontend-Routen. Die Anmeldung und Fotoliste werden vom Backend geladen. Der
-Schalter „Nutzer / Admin“ bleibt eine Mockup-Vorschau und simuliert keine
-echten Rollen oder Zugriffsrechte.
+Responsive React/Vite client for signing in and viewing, uploading, and downloading
+the authenticated user's photos. Bearer tokens stay in memory and are discarded
+on logout, page refresh, or an API `401` response. The client does not persist or
+log private photo data.
 
-## Lokal starten
+## Local development
 
-```bash
-npm install
+```sh
+npm ci
 npm run dev
 ```
 
-Vite proxies relative `/api` requests to `http://localhost:8080` during local
-development. The hosted Nginx container uses the same `/api` path and proxies
-it to the backend on the Compose network. Set `VITE_API_BASE_URL` in `.env` to
-override the default `/api` base URL.
+Vite proxies relative `/api` requests to `http://localhost:8080`. Set
+`VITE_API_BASE_URL` in a local `.env` file to use a different API base URL; see
+[`.env.example`](.env.example). Never include credentials in that URL. The
+Compose web container and API share a host through Nginx's `/api` proxy.
 
-The login calls `POST /api/auth/login` and keeps the bearer token in memory
-until logout or page refresh. The gallery calls `GET /api/pictures` and shows
-the default page of up to 20 results. The API currently returns metadata and
-the original-image route has no thumbnail variant, so gallery thumbnails
-remain mock images. Favorites, album membership, sharing, and admin data are
-also still mock data.
+The client uses the backend's `/api/pictures` API, including the authenticated
+`POST /api/pictures/missing` duplicate check for uploads. It fetches original
+files for the gallery because the backend does not provide a thumbnail
+endpoint. Albums are listed from the authenticated, owner-scoped `/api/albums`
+endpoint. Creating or editing albums and managing shares are not available in
+the current backend.
 
-Die Übersicht zeigt zuletzt hinzugefügte Medien. Geteilte Alben samt Absender
-werden weiterhin mit Mock-Daten angezeigt.
-Benachrichtigungen erscheinen beim Profil. „Teilen“ zeigt alle geteilten Alben;
-unter „Fotos“ ist die geladene Fotoseite verfügbar. Verschachtelte Alben
-filtern die Galerie auf das ausgewählte Album.
+For a direct cross-origin API deployment, configure `CORS_ORIGINS` in
+`backend/.env` with the exact trusted browser origins. Local development only
+allows the explicitly listed Vite hosts in the Quarkus dev profile.
 
-Das Admin-Dashboard ist auf einen kleinen privaten Host ausgerichtet: Es zeigt
-laufende Uploads und Synchronisierungen, aktive Share-Links, Nutzerstatus sowie
-CPU-, RAM-, Speicher- und Netzwerkauslastung. Alle Kennzahlen, Jobs, Nutzer,
-Share-Links und Statusanzeigen sind Mockup-Daten im Frontend. Uploads erscheinen
-nur in der aktuellen Browser-Sitzung und werden nicht in eine Cloud übertragen.
-Automatische Handy-Synchronisierung, echte Admin-Funktionen,
-Profileinstellungen und weitere Aktionen benötigen noch eine Backend-Anbindung.
-
-## Research: Technologie und Synchronisierung
-
-- **Web oder Desktop:** React mit Vite ist für die responsive Fotoübersicht und
-  Verwaltung geeignet und bereits festgelegt. Eine Desktop-App (z. B. mit
-  Electron oder Tauri) würde eine separate Installation erfordern und bietet
-  hier wenig Mehrwert: Fotos entstehen üblicherweise am Handy, die Übersicht
-  funktioniert im Browser.
-- **Technologien und Anbindung:** Die Web-App nutzt React/Vite. Web- und
-  Mobile-App sollen dieselbe REST-API über HTTPS verwenden (JSON für Metadaten,
-  Datei-Uploads für Fotos). Das Backend wird aktuell folgende Technologien verwenden; Quarkus, Java
-  und PostgreSQL.
+The original PhotoCloud dashboard layout and Nutzer/Admin switch are retained.
+The authenticated Admin view is a **Demo / Mockdaten** UI only: it has no admin
+role or backend endpoints, and its users, jobs, shares, and metrics are examples.
+Real admin roles and endpoints, album management, and share management remain
+follow-up work. The implemented backend uses `/api/pictures`; it does not expose
+`/api/photos` aliases or a thumbnail route.

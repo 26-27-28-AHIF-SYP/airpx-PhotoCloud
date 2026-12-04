@@ -9,10 +9,14 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "three": "0.187.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@vitejs/plugin-react": "^4.3.4",
     "vite": "^6.0.7"
   }

@@ -177,14 +177,14 @@ paths:
           multipart/form-data:
             schema:
               type: object
-              required: [file, filename, sha256, size, mimeType]
+              required: [file]
               properties:
                 file: { type: string, format: binary }
                 filename: { type: string }
                 capturedAt: { type: string, format: date-time, nullable: true }
-                sha256: { type: string, pattern: '^[a-fA-F0-9]{64}$' }
-                size: { type: integer, minimum: 0 }
-                mimeType: { type: string }
+                sha256: { type: string, pattern: '^[a-fA-F0-9]{64}$', description: Optional integrity check. }
+                size: { type: integer, minimum: 0, description: Optional integrity check. }
+                mimeType: { type: string, description: Optional content type check. }
                 albumId: { type: string, nullable: true }
       responses:
         '201':
@@ -195,6 +195,32 @@ paths:
         '400': { $ref: '#/components/responses/ErrorResponse' }
         '401': { $ref: '#/components/responses/ErrorResponse' }
         '413': { description: Request exceeds configured body size. }
+  /api/pictures/{pictureId}:
+    get:
+      operationId: downloadPicture
+      summary: Read an original picture the authenticated user may access
+      parameters:
+        - in: path
+          name: pictureId
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200': { description: Original image bytes. }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '404': { $ref: '#/components/responses/ErrorResponse' }
+  /api/albums:
+    get:
+      operationId: listOwnedAlbums
+      summary: List albums owned by the authenticated user
+      responses:
+        '200':
+          description: Albums owned by the authenticated account.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Album' }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
   /api/v1/health:
     get:
       operationId: getServerInfo

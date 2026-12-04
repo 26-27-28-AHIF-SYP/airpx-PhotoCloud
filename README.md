@@ -1,5 +1,9 @@
 # Projektantrag - airpx (PhotoCloud)
 
+> This is the original project proposal and describes intended goals, not the
+> current implementation status. See [`docs/userstories.md`](docs/userstories.md)
+> and the module guides for implemented behavior and known gaps.
+
 ## 1. Ausgangslage
 
 ### 1.1. Ist-Situation

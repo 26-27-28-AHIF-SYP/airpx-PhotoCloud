@@ -61,10 +61,17 @@ use HTTPS. The app also needs `NSPhotoLibraryUsageDescription` for PhotoKit.
   pending, and failed counts. Background URLSession uploads and a
   network-constrained BGProcessingTask are configured.
 
+The iOS client currently syncs pictures only; remote album and share management
+are not implemented in the backend API.
+
 The structure follows `data/` (server, PhotoKit, storage), `domain/` (the
 `PhotoCloudSync` SwiftPM use case), and `ui/` (SwiftUI screens). iOS decides
 when background processing runs; it is not a precise timer. Force-quitting can
 defer background work until the app is opened again. Uploads are not resumable.
+
+Debug builds expose a developer menu by tapping the app-version row five times.
+It can switch between the live API and a mock API and simulate common failures;
+the mock is for development checks only and does not represent backend data.
 
 ## Bootstrap account
 

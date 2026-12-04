@@ -17,6 +17,5 @@ jobs:
           cd /home/felix/airpx-PhotoCloud
           git pull --ff-only
           cd backend
-          docker compose build
-          docker compose up -d
+          docker compose up -d --wait
           docker compose ps

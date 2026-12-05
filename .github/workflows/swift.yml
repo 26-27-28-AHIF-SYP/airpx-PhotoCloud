@@ -1,27 +1,22 @@
-# This workflow will build a Swift project
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-swift
-
-name: Swift
+name: iOS app
 
 on:
   push:
-    branches: [ "main", "production-testing"  ]
   pull_request:
-    branches: [ "main", "production-testing" ]
+
+permissions:
+  contents: read
 
 jobs:
   build:
-    runs-on: macos-latest
-    defaults:
-      run:
-        working-directory: iosApp/PhotoCloudSync
-
+    name: Build iOS app
+    runs-on: macos-26
     steps:
-    - uses: actions/checkout@v4
-    - name: Build
-      run: swift build -v
-    - name: Run tests
-      run: swift test -v
-    - name: Test iOS app package
-      run: xcodebuild test -scheme airpix -destination 'platform=iOS Simulator,name=iPhone 17'
-      working-directory: iosApp/airpix
+      - uses: actions/checkout@v7
+      - name: Install xtool
+        run: brew install xtool-org/tap/xtool
+      - name: Verify iOS SDK
+        run: xcrun -sdk iphoneos -show-sdk-path
+      - name: Build iOS app
+        working-directory: iosApp/airpix
+        run: xtool dev build

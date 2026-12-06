@@ -12,9 +12,9 @@ const LAPTOP_POSITION = [1.45, -0.24, -0.08];
 
 // Visible area (w, h) and focus point (x, y) per chapter. Blended by scroll progress.
 const CHAPTERS = {
-  phone: { w: 2.6, h: 1.5, x: -0.85, y: 0.15 },
-  transfer: { w: 3.6, h: 1.7, x: -0.5, y: 0.15 },
-  devices: { w: 4.0, h: 1.7, x: 0.2, y: 0.15 },
+  phone: { w: 2.6, h: 1.5, x: -0.85, y: 0.07 },
+  transfer: { w: 3.9, h: 1.7, x: -0.5, y: 0.07 },
+  devices: { w: 4.6, h: 1.7, x: 0.2, y: 0.07 },
 };
 
 // Cloud bumps: x, y, z, radius, color (lighter on top)
@@ -116,15 +116,15 @@ function Scene({ progress, pointer }) {
 
     const aspect = size.width / size.height;
     const wide = aspect > 1.1;
-    const fracX = wide ? 0.54 : 0.94;
-    const fracY = wide ? 0.72 : 0.5;
+    const fracX = wide ? 0.44 : 0.94;
+    const fracY = wide ? 0.6 : 0.5;
     const halfTan = Math.tan(degToRad(camera.fov / 2));
     const dist = Math.max(h / fracY / (2 * halfTan), w / fracX / (2 * halfTan * aspect));
     camera.position.set(0, 0, dist);
 
     const visH = 2 * halfTan * dist;
     const visW = visH * aspect;
-    const shiftX = wide ? visW * (0.5 - fracX / 2) : 0;
+    const shiftX = wide ? visW * 0.22 : 0;
     const shiftY = wide ? 0 : -visH * 0.22;
 
     if (shift.current) {
@@ -225,7 +225,7 @@ function Scene({ progress, pointer }) {
   );
 }
 
-export default function HeroScene3D({ progress }) {
+export default function HeroScene3D({ progress, onContextLost, onRenderer }) {
   const host = useRef(null);
   const pointer = useRef({ x: 0, y: 0 });
   const [active, setActive] = useState(false);
@@ -273,6 +273,16 @@ export default function HeroScene3D({ progress }) {
         frameloop={active ? "always" : "never"}
         camera={{ position: [0, 0, 6], fov: 36 }}
         gl={{ antialias: true, alpha: true }}
+        onCreated={({ gl }) => {
+          const canvas = gl.domElement;
+          canvas.addEventListener("webglcontextlost", (event) => {
+            event.preventDefault();
+            onContextLost?.();
+          }, { once: true });
+          const context = gl.getContext();
+          const info = context.getExtension("WEBGL_debug_renderer_info");
+          onRenderer?.(info ? context.getParameter(info.UNMASKED_RENDERER_WEBGL) : context.getParameter(context.RENDERER));
+        }}
       >
         <ambientLight intensity={0.6} />
         <hemisphereLight args={["#f5f2e9", "#90a18e", 0.7]} />

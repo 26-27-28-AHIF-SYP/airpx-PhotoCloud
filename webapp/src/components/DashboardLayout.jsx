@@ -5,29 +5,28 @@ import { TopBar } from "./TopBar.jsx";
 
 function DashboardLayout({
   isAdmin,
+  isAdminView,
   heading,
   pageTitle,
   search,
   onSearchChange,
-  onRoleChange,
   activeView,
   selectedAlbum,
+  albums,
+  albumsLoading,
   albumsOpen,
   onToggleAlbums,
   onShowAllPhotos,
   onSelectAlbum,
+  onShowAdminDashboard,
+  onShowUserDashboard,
   onUtilityAction,
-  onAdminNavigate,
   onUpload,
   uploadInput,
   onUploadSelected,
   uploadAccept = "image/*",
   onLogout,
-  showMockContent = true,
-  showRoleSwitch = true,
   showSearch = true,
-  showAlbums = true,
-  showShared = true,
   profileName,
   profileLabel,
   profileSubtitle,
@@ -35,28 +34,26 @@ function DashboardLayout({
   children,
 }) {
   return (
-    <div className={`app-shell ${isAdmin ? "admin-mode" : ""}`}>
-      {!isAdmin && (
+    <div className={`app-shell ${isAdminView ? "admin-mode" : ""}`}>
+      {!isAdminView && (
         <Sidebar
           activeView={activeView}
           albumsOpen={albumsOpen}
+          albums={albums}
+          albumsLoading={albumsLoading}
           onSelectAlbum={onSelectAlbum}
           onShowAllPhotos={onShowAllPhotos}
           onToggleAlbums={onToggleAlbums}
           selectedAlbum={selectedAlbum}
-          showAlbums={showAlbums}
-          showShared={showShared}
         />
       )}
       <main className="main-panel" id="dashboard">
         <TopBar
-          isAdmin={isAdmin}
+          isAdmin={isAdminView}
           heading={heading}
-          onRoleChange={onRoleChange}
           onSearchChange={onSearchChange}
           pageTitle={pageTitle}
           search={search}
-          showRoleSwitch={showRoleSwitch}
           showSearch={showSearch}
         />
         <input
@@ -71,15 +68,16 @@ function DashboardLayout({
         {children}
       </main>
       <ProfileSidebar
-        isAdmin={isAdmin}
+        hasAdminAccess={isAdmin}
+        isAdmin={isAdminView}
+        onShowAdminDashboard={onShowAdminDashboard}
+        onShowUserDashboard={onShowUserDashboard}
         onUpload={onUpload}
         onUtilityAction={onUtilityAction}
         onLogout={onLogout}
-        showNotifications={showMockContent}
         profileName={profileName}
         profileLabel={profileLabel}
         profileSubtitle={profileSubtitle}
-        onAdminNavigate={onAdminNavigate}
       />
       {notice && (
         <div aria-live="polite" className="toast" role="status">

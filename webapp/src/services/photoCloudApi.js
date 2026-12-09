@@ -107,7 +107,10 @@ export function createPhotoCloudApi({ baseUrl, accessToken, tokenType = "Bearer"
         typeof session !== "object" ||
         typeof session.accessToken !== "string" ||
         typeof session.tokenType !== "string" ||
-        typeof session.expiresAt !== "string"
+        typeof session.expiresAt !== "string" ||
+        typeof session.username !== "string" ||
+        typeof session.email !== "string" ||
+        !["USER", "ADMIN"].includes(session.role)
       ) {
         throw new ApiError("Der Server hat ungültige Anmeldedaten zurückgegeben.", response.status);
       }
@@ -121,9 +124,14 @@ export function createPhotoCloudApi({ baseUrl, accessToken, tokenType = "Bearer"
       return readJson(response);
     },
 
-    async listAlbums() {
-      const response = await request("/albums");
+    async listAlbums({ signal } = {}) {
+      const response = await request("/albums", { signal });
       return requireArray(await readJson(response), "Albumlisten");
+    },
+
+    async listAdminUsers() {
+      const response = await request("/admin/users");
+      return requireArray(await readJson(response), "Nutzerlisten");
     },
 
     listPictures,

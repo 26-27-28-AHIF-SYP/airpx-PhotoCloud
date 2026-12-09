@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from "react";
-import { albumTree } from "../data/mockData.js";
 import { Icon } from "./Icon.jsx";
 import { PhotoImage } from "./PhotoImage.jsx";
 import {
@@ -31,6 +30,7 @@ function PhotoDetail({
   const canToggleFavorite = capabilities?.canToggleFavorite ?? true;
   const canManageAlbums = capabilities?.canManageAlbums ?? true;
   const canDelete = capabilities?.canDelete ?? true;
+  const albumTree = albums;
 
   useEffect(() => {
     setDraftTitle(photo.title);

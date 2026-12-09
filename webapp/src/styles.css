@@ -223,6 +223,14 @@ input:focus-visible {
   display: grid;
   gap: 2px;
   margin: 0 0 6px 15px;
+}
+
+.sidebar-empty {
+  display: block;
+  padding: 8px 9px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
   padding: 4px 0 5px 9px;
   border-left: 1px solid rgb(197 102 73 / 27%);
   animation: tree-open 170ms ease-out;

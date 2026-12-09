@@ -12,6 +12,7 @@ function PhotoGallery({
   photoCategories,
   allAlbums,
   visiblePhotos,
+  totalPhotoCount,
   onToggleFavorite,
   onOpenPhoto,
   loadImage,
@@ -62,7 +63,7 @@ function PhotoGallery({
           <button
             className="clear-filters"
             onClick={() => {
-              setCategoryFilter("");
+            setCategoryFilter?.("");
               setAlbumFilter("");
             }}
             type="button"
@@ -87,7 +88,11 @@ function PhotoGallery({
       ) : (
         <div className="empty-state">
           <Icon name="photos" size={24} />
-          <strong>Keine Fotos gefunden</strong>
+          <strong>
+            {totalPhotoCount === 0
+              ? "Noch keine Fotos hochgeladen"
+              : "Keine Fotos für diese Auswahl"}
+          </strong>
         </div>
       )}
     </section>

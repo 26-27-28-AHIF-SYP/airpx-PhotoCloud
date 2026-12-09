@@ -7,8 +7,6 @@ function TopBar({
   pageTitle,
   search,
   onSearchChange,
-  onRoleChange,
-  showRoleSwitch = true,
   showSearch = true,
 }) {
   return (
@@ -26,26 +24,6 @@ function TopBar({
               value={search}
             />
           </label>
-        )}
-        {showRoleSwitch && (
-          <div aria-label="Dashboard-Vorschau wechseln" className="role-switch" role="group">
-            <button
-              aria-pressed={!isAdmin}
-              className={!isAdmin ? "selected" : ""}
-              onClick={() => onRoleChange(false)}
-              type="button"
-            >
-              Nutzer
-            </button>
-            <button
-              aria-pressed={isAdmin}
-              className={isAdmin ? "selected" : ""}
-              onClick={() => onRoleChange(true)}
-              type="button"
-            >
-              Admin
-            </button>
-          </div>
         )}
       </div>
     </header>

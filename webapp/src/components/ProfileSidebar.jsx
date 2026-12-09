@@ -1,17 +1,26 @@
 import React, { useState } from "react";
 import { Icon } from "./Icon.jsx";
-import { latestNotification, utilityActions } from "../data/mockData.js";
+
+const utilityActions = [
+  { label: "Benachrichtigungen", icon: "bell" },
+  { label: "Speicher & Abo", icon: "storage" },
+  { label: "Geräte & Sync", icon: "devices" },
+  { label: "Einstellungen", icon: "settings" },
+  { label: "Hilfe & Support", icon: "help" },
+  { label: "Fotos hinzufügen", icon: "upload", upload: true },
+];
 
 function ProfileSidebar({
+  hasAdminAccess,
   isAdmin,
+  onShowAdminDashboard,
   onUtilityAction,
+  onShowUserDashboard,
   onUpload,
   onLogout,
-  showNotifications = true,
-  profileName = "Bastian M.",
+  profileName,
   profileLabel,
   profileSubtitle,
-  onAdminNavigate,
 }) {
   const [activeAdminSection, setActiveAdminSection] = useState("admin-overview");
 
@@ -22,7 +31,7 @@ function ProfileSidebar({
     >
       <section className={`profile-card ${isAdmin ? "admin-profile-card" : ""}`}>
         <div className="profile-cover">
-          <span className="profile-avatar">{isAdmin ? "A" : "S"}</span>
+          <span className="profile-avatar">{profileName?.slice(0, 1).toLocaleUpperCase("de") || "?"}</span>
           <button
             aria-label="Profil bearbeiten"
             className="profile-edit"
@@ -38,7 +47,7 @@ function ProfileSidebar({
         </div>
       </section>
 
-      {!isAdmin && showNotifications && (
+      {!isAdmin && (
         <button
           aria-label="Benachrichtigungen öffnen"
           className="notification-card notification-card-button"
@@ -47,18 +56,10 @@ function ProfileSidebar({
         >
           <span className="notification-card-icon">
             <Icon name="bell" size={18} />
-            {latestNotification && <span />}
           </span>
           <span className="notification-card-copy">
             <strong>Benachrichtigungen</strong>
-            {latestNotification ? (
-              <>
-                <span>{latestNotification.title}</span>
-                <span className="notification-detail">{latestNotification.detail}</span>
-              </>
-            ) : (
-              <span>Alles auf dem neuesten Stand.</span>
-            )}
+            <span>Noch nicht mit dem Server verbunden.</span>
           </span>
         </button>
       )}
@@ -68,13 +69,22 @@ function ProfileSidebar({
           <section aria-label="Systemstatus" className="admin-status-card">
             <span className="admin-status-indicator" />
             <span>
-              <strong>Systemstatus</strong>
-              <small>Alle Dienste aktiv</small>
+              <strong>Administrator</strong>
+              <small>Angemeldete Rolle</small>
             </span>
           </section>
           <section className="utility-section admin-utility-section">
             <h2>Serververwaltung</h2>
             <nav aria-label="Serververwaltung" className="utility-nav">
+              <button
+                className="utility-item"
+                onClick={onShowUserDashboard}
+                type="button"
+              >
+                <Icon name="home" size={18} />
+                <span>Meine PhotoCloud</span>
+                <Icon className="utility-chevron" name="chevron" size={15} />
+              </button>
               {[
                 ["admin-overview", "Übersicht", "home"],
                 ["admin-users", "Nutzerverwaltung", "shared"],
@@ -88,10 +98,7 @@ function ProfileSidebar({
                   className={`utility-item ${activeAdminSection === sectionId ? "active" : ""}`}
                   href={`#${sectionId}`}
                   key={sectionId}
-                  onClick={() => {
-                    setActiveAdminSection(sectionId);
-                    onAdminNavigate?.();
-                  }}
+                  onClick={() => setActiveAdminSection(sectionId)}
                 >
                   <Icon name={icon} size={18} />
                   <span>{label}</span>
@@ -111,28 +118,46 @@ function ProfileSidebar({
           </section>
         </>
       ) : (
-        <section className="utility-section">
-          <h2>Weitere Optionen</h2>
-          <nav aria-label="Weitere Optionen" className="utility-nav">
-            {utilityActions.map((action) => (
-              <button
-                className="utility-item"
-                key={action.label}
-                onClick={() => (action.upload ? onUpload() : onUtilityAction(action.label))}
-                type="button"
-              >
-                <Icon name={action.icon} size={18} />
-                <span>{action.label}</span>
-                <Icon className="utility-chevron" name="chevron" size={15} />
-              </button>
-            ))}
-          </nav>
-        </section>
+        <>
+          {hasAdminAccess && (
+            <section className="utility-section">
+              <h2>Serververwaltung</h2>
+              <nav aria-label="Serververwaltung" className="utility-nav">
+                <button
+                  className="utility-item"
+                  onClick={onShowAdminDashboard}
+                  type="button"
+                >
+                  <Icon name="settings" size={18} />
+                  <span>Administration</span>
+                  <Icon className="utility-chevron" name="chevron" size={15} />
+                </button>
+              </nav>
+            </section>
+          )}
+          <section className="utility-section">
+            <h2>Weitere Optionen</h2>
+            <nav aria-label="Weitere Optionen" className="utility-nav">
+              {utilityActions.map((action) => (
+                <button
+                  className="utility-item"
+                  key={action.label}
+                  onClick={() => (action.upload ? onUpload() : onUtilityAction(action.label))}
+                  type="button"
+                >
+                  <Icon name={action.icon} size={18} />
+                  <span>{action.label}</span>
+                  <Icon className="utility-chevron" name="chevron" size={15} />
+                </button>
+              ))}
+            </nav>
+          </section>
+        </>
       )}
 
       <button
         className="logout-button"
-        onClick={onLogout ?? (() => onUtilityAction("Abmelden"))}
+        onClick={onLogout}
         type="button"
       >
         <Icon name="logout" size={17} />

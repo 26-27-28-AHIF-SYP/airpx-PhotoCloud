@@ -432,7 +432,8 @@ class PictureResourceTest {
                 .queryParam("page", 1)
                 .queryParam("size", 1)
                 .get("/api/pictures");
-        accessiblePage.then()
+        accessiblePage
+                .then()
                 .statusCode(200)
                 .header("X-Total-Count", "1")
                 .body("size()", is(1))

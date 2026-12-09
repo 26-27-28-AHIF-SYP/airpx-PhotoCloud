@@ -25,7 +25,7 @@ services:
       db:
         condition: service_healthy
     volumes:
-      - photo_data:/var/lib/photocloud/photos
+      - photo_data:${PHOTO_STORAGE_DIRECTORY:-/var/lib/photocloud/photos}
 
   db:
     image: postgres:18

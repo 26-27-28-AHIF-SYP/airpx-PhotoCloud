@@ -155,7 +155,7 @@ PHOTO_PAGE_SIZE_MAX
 
 `PHOTO_STORAGE_DIRECTORY` defaults to `./data/photos` in the application and
 is set to `/var/lib/photocloud/photos` by the Compose example. Compose mounts
-that container directory on the `picture-data` Docker volume. `PHOTO_MAX_BODY_SIZE`
+the configured container directory on the `photo_data` Docker volume. `PHOTO_MAX_BODY_SIZE`
 sets `quarkus.http.limits.max-body-size` and defaults to `100M`.
 
 The bootstrap values are optional. If all required bootstrap values are
@@ -188,6 +188,8 @@ POST /api/pictures/missing
 POST /api/pictures            (multipart upload)
 GET  /api/pictures            (paginated metadata list)
 GET  /api/pictures/{pictureId} (image file stream)
+PUT  /api/pictures/{pictureId}/albums (copy or move into an owned album)
+DELETE /api/pictures/{pictureId}
 ```
 
 All `/api/pictures` routes require `Authorization: Bearer <token>`. The missing

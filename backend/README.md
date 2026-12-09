@@ -129,6 +129,9 @@ docker compose up -d --build
 
 Photo files are stored under `PHOTO_STORAGE_DIRECTORY` (Compose default
 `/var/lib/photocloud/photos`) and persist in the `photo_data` volume.
+Compose mounts the volume at the configured directory. When upgrading from a
+deployment where `PHOTO_STORAGE_DIRECTORY` pointed outside the mounted volume,
+back up the existing files from the old container before recreating it.
 `PHOTO_MAX_BODY_SIZE` controls Quarkus's maximum request size (default `100M`),
 `PHOTO_MAX_SIZE` the per-file limit (default `25M`), and `PHOTO_PAGE_SIZE_MAX`
 the list page-size cap (default `100`).
@@ -137,10 +140,21 @@ the list page-size cap (default `100`).
 
 - `GET /api` — health response.
 - `GET /api/albums` — authenticated list of albums owned by the current account.
+- `POST /api/albums` — create an album with `{ "name": "..." }`.
+- `DELETE /api/albums/{albumId}` — delete an owned album. Pass
+  `?moveToAlbumId=<id>` to move its pictures to another owned album; without
+  that parameter, pictures are permanently deleted from the server and removed
+  from every album.
 - `POST /api/auth/login` — authenticate with email and password; returns a
   bearer token, account identity, and role.
 - `POST /api/auth/register` — register an account with the `USER` role.
 - `GET /api/admin/users` — list real accounts; requires an `ADMIN` bearer token.
+- `POST /api/admin/users` — create an account with a `USER` or `ADMIN` role.
+- `PUT /api/admin/users/{userId}/role` — change an account role. Admins cannot
+  change their own role or demote the last administrator.
+- `DELETE /api/admin/users/{userId}` — delete an account. The signed-in
+  administrator, the last administrator, and accounts with photos, albums, or
+  related data cannot be deleted.
 - `POST /api/pictures/missing` — authenticated batch check. JSON body:
   `{ "hashes": ["<sha256>"] }`; response contains `missingHashes`.
 - `POST /api/pictures` — authenticated multipart upload. Only `file` is
@@ -149,10 +163,16 @@ the list page-size cap (default `100`).
   bytes; the server verifies SHA-256, generates the disk filename, and returns
   `201` with a `Location` header.
 - `GET /api/pictures?page=1&size=20` — authenticated metadata list for the
-  current account. Responses carry `X-Total-Count`, `X-Page`, and
+  current account, including album IDs. Responses carry `X-Total-Count`, `X-Page`, and
   `X-Page-Size` headers.
 - `GET /api/pictures/{pictureId}` — authenticated image stream for the owner or
   an account with read access to an album containing the picture.
+- `PUT /api/pictures/{pictureId}/albums` — add a picture to an owned album,
+  move it to one album, or remove it from all albums. The JSON body contains
+  `operation` (`COPY` or `MOVE`) and an `albumId`; for `MOVE`, a `null` album ID
+  removes the picture from all albums.
+- `DELETE /api/pictures/{pictureId}` — permanently delete a picture owned by
+  the authenticated account, including its album links and stored file.
 
 All picture routes require `Authorization: Bearer <token>`. An optional album ID
 must belong to the authenticated account. The full route list is available at

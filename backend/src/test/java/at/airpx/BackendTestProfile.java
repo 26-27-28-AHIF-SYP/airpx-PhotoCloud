@@ -10,6 +10,7 @@ public class BackendTestProfile implements QuarkusTestProfile {
                 "auth.bootstrap.username", "Testuser",
                 "auth.bootstrap.email", "test@example.com",
                 "auth.bootstrap.password", "correct horse battery staple",
+                "auth.bootstrap.role", "ADMIN",
                 "picture.storage.directory", "target/test-photos");
     }
 }

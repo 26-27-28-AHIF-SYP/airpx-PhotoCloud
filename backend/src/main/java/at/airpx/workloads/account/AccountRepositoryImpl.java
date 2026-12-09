@@ -2,6 +2,7 @@ package at.airpx.workloads.account;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
+import java.util.List;
 import java.util.Optional;
 
 @ApplicationScoped
@@ -11,6 +12,11 @@ public class AccountRepositoryImpl implements AccountRepository {
 
     public AccountRepositoryImpl(EntityManager entityManager) {
         this.entityManager = entityManager;
+    }
+
+    @Override
+    public List<Account> findAll() {
+        return entityManager.createQuery("select u from Account u order by u.id", Account.class).getResultList();
     }
 
     @Override

@@ -5,6 +5,13 @@ the authenticated user's photos. Bearer tokens stay in memory and are discarded
 on logout, page refresh, or an API `401` response. The client does not persist or
 log private photo data.
 
+## Public pages
+
+- `/` is the public landing page.
+- `/login` provides server sign-in.
+- `/register` and `/getstarted` are setup guidance pages; they do not create an
+  account or save submitted values.
+
 ## Local development
 
 ```sh
@@ -28,9 +35,9 @@ For a direct cross-origin API deployment, configure `CORS_ORIGINS` in
 `backend/.env` with the exact trusted browser origins. Local development only
 allows the explicitly listed Vite hosts in the Quarkus dev profile.
 
-The original PhotoCloud dashboard layout and Nutzer/Admin switch are retained.
-The authenticated Admin view is a **Demo / Mockdaten** UI only: it has no admin
-role or backend endpoints, and its users, jobs, shares, and metrics are examples.
-Real admin roles and endpoints, album management, and share management remain
-follow-up work. The implemented backend uses `/api/pictures`; it does not expose
+The authenticated Admin view is a **Demo / Mockdaten** UI only; it does not call
+the backend's admin routes. The backend now provides role-protected account
+management under `/api/admin/users`. The UI also does not expose album editing
+or sharing, even though authenticated album and photo-management routes exist in
+the backend. The implemented backend uses `/api/pictures`; it does not expose
 `/api/photos` aliases or a thumbnail route.

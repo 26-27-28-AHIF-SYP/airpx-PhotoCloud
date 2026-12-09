@@ -9,7 +9,7 @@ import { SharedAlbumsPage } from "./features/photos/SharedAlbumsPage.jsx";
 import { ApiLoginPage } from "./features/auth/ApiLoginPage.jsx";
 import { UtilityPage, pageTitles } from "./features/account/UtilityPage.jsx";
 import { ApiError, createPhotoCloudApi } from "./services/photoCloudApi.js";
-import { getAlbumName } from "./utils/albumUtils.js";
+import { getAlbumName, NO_ALBUM_TARGET } from "./utils/albumUtils.js";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.trim() ?? "";
 const API_SESSION_KEY = "airpx-photo-cloud-session";
@@ -404,6 +404,33 @@ function App() {
     }
   };
 
+  const handlePlacePhotoInAlbum = async (photo, targetAlbum, operation) => {
+    const albumId = targetAlbum === NO_ALBUM_TARGET ? null : Number(targetAlbum);
+    try {
+      const updatedPicture = mapApiPicture(await apiClient.updatePictureAlbum(photo.id, {
+        albumId,
+        operation,
+      }));
+      setPhotos((current) =>
+        current.map((item) => (String(item.id) === String(updatedPicture.id) ? updatedPicture : item)),
+      );
+      setSelectedPhoto(updatedPicture);
+      showNotice(
+        operation === "move"
+          ? albumId === null
+            ? "Foto wurde aus allen Alben entfernt."
+            : "Foto wurde verschoben."
+          : "Foto wurde ins Album kopiert.",
+      );
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        handleApiLogout();
+      } else {
+        showNotice(error.message || "Foto konnte nicht dem Album zugeordnet werden.");
+      }
+    }
+  };
+
   const handleCreateAdminUser = async (user) => {
     setAdminActionError("");
     try {
@@ -550,7 +577,7 @@ function App() {
         capabilities={{
           canEdit: false,
           canToggleFavorite: false,
-          canManageAlbums: false,
+          canManageAlbums: true,
           canDelete: true,
         }}
         dimensions={photoDimensions[selectedPhoto.id]}
@@ -561,6 +588,9 @@ function App() {
           recordPhotoDimensions(selectedPhoto.id, width, height)
         }
         onDelete={() => handleDeletePhoto(selectedPhoto)}
+        onPlaceInAlbum={(albumId, operation) =>
+          handlePlacePhotoInAlbum(selectedPhoto, albumId, operation)
+        }
         photo={selectedPhoto}
       />
     );

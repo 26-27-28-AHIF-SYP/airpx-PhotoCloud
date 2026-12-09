@@ -36,7 +36,8 @@ gespeichert. Profilname und Rolle kommen aus der Login-Antwort. Die Rolle
 existiert nicht mehr.
 
 Fotos und persönliche Alben werden vom angemeldeten Konto geladen. Eigene
-Fotos können gelöscht werden. Alben können angelegt und gelöscht werden;
+Fotos können gelöscht und in Foto-Details zwischen Alben kopiert oder
+verschoben werden. Alben können angelegt und gelöscht werden;
 beim Löschen lassen sich die enthaltenen Fotos in ein anderes Album
 verschieben oder dauerhaft vom Server entfernen. Die Navigationspunkte
 **Alben** und **Teilen** bleiben auch bei leeren Listen sichtbar. Für leere

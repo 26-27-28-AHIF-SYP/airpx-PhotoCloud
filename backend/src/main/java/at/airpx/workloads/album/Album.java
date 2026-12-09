@@ -117,4 +117,8 @@ public class Album {
             picture.getAlbums().add(this);
         }
     }
+
+    public void removePicture(Picture picture) {
+        if (pictures.remove(picture)) picture.getAlbums().remove(this);
+    }
 }

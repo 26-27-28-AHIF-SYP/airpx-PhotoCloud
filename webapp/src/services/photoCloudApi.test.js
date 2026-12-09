@@ -214,6 +214,29 @@ test("picture deletion sends an authenticated DELETE request", async () => {
   assert.equal(request.options.headers.get("Authorization"), "Bearer test-token");
 });
 
+test("picture album changes send the selected album and operation", async () => {
+  const calls = [];
+  const api = createPhotoCloudApi({
+    baseUrl: "/api",
+    accessToken: "token-123",
+    fetchImpl: async (url, options) => {
+      calls.push({ url, options });
+      return new Response(JSON.stringify({ id: 23, albumIds: [9] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    },
+  });
+
+  const result = await api.updatePictureAlbum(23, { albumId: 9, operation: "move" });
+
+  assert.equal(calls[0].url, "/api/pictures/23/albums");
+  assert.equal(calls[0].options.method, "PUT");
+  assert.equal(calls[0].options.headers.get("Authorization"), "Bearer token-123");
+  assert.deepEqual(JSON.parse(calls[0].options.body), { albumId: 9, operation: "MOVE" });
+  assert.deepEqual(result.albumIds, [9]);
+});
+
 test("API errors retain the backend message and HTTP status", async () => {
   const api = createPhotoCloudApi({
     baseUrl: "/api",

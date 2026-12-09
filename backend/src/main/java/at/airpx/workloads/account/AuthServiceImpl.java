@@ -105,6 +105,11 @@ public class AuthServiceImpl implements AuthService {
         return session == null ? Optional.empty() : Optional.of(session.role());
     }
 
+    @Override
+    public void revokeSessionsForAccount(long accountId) {
+        activeTokens.entrySet().removeIf(entry -> entry.getValue().accountId() == accountId);
+    }
+
     private TokenSession activeSession(String token) {
         TokenSession session = activeTokens.get(token);
         if (session != null && session.expiresAt().isBefore(Instant.now())) {

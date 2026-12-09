@@ -8,5 +8,11 @@ public interface AlbumRepository {
 
     Optional<Album> findByIdAndOwner(long albumId, long ownerId);
 
+    List<Long> findPictureIdsByAlbumIdAndOwner(long albumId, long ownerId);
+
+    boolean movePicturesAndDeleteOwned(long albumId, long targetAlbumId, long ownerId);
+
+    boolean deleteOwned(long albumId, long ownerId);
+
     void persist(Album album);
 }

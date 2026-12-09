@@ -10,6 +10,8 @@ function Sidebar({
   albumsLoading,
   onToggleAlbums,
   onShowAllPhotos,
+  onCreateAlbum,
+  onDeleteAlbum,
   onSelectAlbum,
 }) {
   return (
@@ -49,26 +51,42 @@ function Sidebar({
           <Icon name="photos" size={19} />
           <span>Fotos</span>
         </button>
-        <button
-          aria-expanded={albumsOpen}
-          className={`nav-item album-toggle ${albumsOpen || selectedAlbum ? "active" : ""}`}
-          onClick={onToggleAlbums}
-          type="button"
-        >
-          <Icon name="albums" size={19} />
-          <span>Alben</span>
-          <Icon
-            className={`tree-chevron ${albumsOpen ? "expanded" : ""}`}
-            name="chevron"
-            size={15}
-          />
-        </button>
+        <div className="album-nav-row">
+          <button
+            aria-expanded={albumsOpen}
+            className={`nav-item album-toggle ${albumsOpen || selectedAlbum ? "active" : ""}`}
+            onClick={onToggleAlbums}
+            type="button"
+          >
+            <Icon name="albums" size={19} />
+            <span>Alben</span>
+            <Icon
+              className={`tree-chevron ${albumsOpen ? "expanded" : ""}`}
+              name="chevron"
+              size={15}
+            />
+          </button>
+          <button
+            aria-label="Album anlegen"
+            className="album-create-button"
+            disabled={albumsLoading}
+            onClick={onCreateAlbum}
+            type="button"
+          >
+            <Icon name="plus" size={17} />
+          </button>
+        </div>
         {albumsOpen && (
           <div aria-label="Alben" className="album-tree">
             {albumsLoading ? (
               <span className="sidebar-empty">Alben werden geladen …</span>
             ) : albums.length ? (
-              <AlbumTree albums={albums} onSelect={onSelectAlbum} selectedAlbum={selectedAlbum} />
+              <AlbumTree
+                albums={albums}
+                onDelete={onDeleteAlbum}
+                onSelect={onSelectAlbum}
+                selectedAlbum={selectedAlbum}
+              />
             ) : (
               <span className="sidebar-empty">Noch keine Alben angelegt.</span>
             )}

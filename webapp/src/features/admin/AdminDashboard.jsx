@@ -9,7 +9,16 @@ const unavailableAdminSections = [
   ["admin-shares", "Share-Links", "Aktive Freigaben auf diesem Server"],
 ];
 
-function AdminDashboard({ users, usersStatus, usersError }) {
+function AdminDashboard({
+  actionError,
+  currentUserEmail,
+  onChangeUserRole,
+  onCreateUser,
+  onDeleteUser,
+  users,
+  usersStatus,
+  usersError,
+}) {
   return (
     <section aria-label="Admin-Übersicht" className="admin-content">
       <div className="admin-welcome" id="admin-overview">
@@ -21,7 +30,16 @@ function AdminDashboard({ users, usersStatus, usersError }) {
       </div>
 
       <div className="admin-overview-grid">
-        <AdminUsersPanel error={usersError} status={usersStatus} users={users} />
+        <AdminUsersPanel
+          actionError={actionError}
+          currentUserEmail={currentUserEmail}
+          error={usersError}
+          onChangeRole={onChangeUserRole}
+          onCreateUser={onCreateUser}
+          onDeleteUser={onDeleteUser}
+          status={usersStatus}
+          users={users}
+        />
         {unavailableAdminSections.map(([id, title, description]) => (
           <AdminSection
             className="admin-placeholder-panel"

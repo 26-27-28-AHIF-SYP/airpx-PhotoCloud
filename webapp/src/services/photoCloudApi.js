@@ -48,7 +48,7 @@ export function createPhotoCloudApi({ baseUrl, accessToken, tokenType = "Bearer"
     throw new Error("Für den API-Client ist eine Serveradresse erforderlich.");
   }
 
-  async function request(path, { body, signal, accept = "application/json" } = {}) {
+  async function request(path, { method, body, signal, accept = "application/json" } = {}) {
     const headers = new Headers({ Accept: accept });
     if (accessToken) headers.set("Authorization", `${tokenType} ${accessToken}`);
 
@@ -58,7 +58,7 @@ export function createPhotoCloudApi({ baseUrl, accessToken, tokenType = "Bearer"
     }
 
     const response = await fetchImpl(joinUrl(baseUrl, path), {
-      method: body === undefined ? "GET" : "POST",
+      method: method ?? (body === undefined ? "GET" : "POST"),
       headers,
       body,
       signal,
@@ -129,9 +129,47 @@ export function createPhotoCloudApi({ baseUrl, accessToken, tokenType = "Bearer"
       return requireArray(await readJson(response), "Albumlisten");
     },
 
+    async createAlbum(name) {
+      const response = await request("/albums", {
+        body: JSON.stringify({ name }),
+      });
+      return readJson(response);
+    },
+
+    async deleteAlbum(albumId, { moveToAlbumId, signal } = {}) {
+      const moveQuery = moveToAlbumId == null
+        ? ""
+        : `?moveToAlbumId=${encodeURIComponent(moveToAlbumId)}`;
+      await request(`/albums/${encodeURIComponent(albumId)}${moveQuery}`, {
+        method: "DELETE",
+        signal,
+      });
+    },
+
     async listAdminUsers() {
       const response = await request("/admin/users");
       return requireArray(await readJson(response), "Nutzerlisten");
+    },
+
+    async createAdminUser(user) {
+      const response = await request("/admin/users", {
+        body: JSON.stringify(user),
+      });
+      return readJson(response);
+    },
+
+    async changeAdminUserRole(userId, role) {
+      const response = await request(`/admin/users/${encodeURIComponent(userId)}/role`, {
+        method: "PUT",
+        body: JSON.stringify({ role }),
+      });
+      return readJson(response);
+    },
+
+    async deleteAdminUser(userId) {
+      await request(`/admin/users/${encodeURIComponent(userId)}`, {
+        method: "DELETE",
+      });
     },
 
     listPictures,
@@ -164,6 +202,12 @@ export function createPhotoCloudApi({ baseUrl, accessToken, tokenType = "Bearer"
         { signal, accept: "image/jpeg, image/png, image/webp" },
       );
       return response.blob();
+    },
+
+    async deletePicture(pictureId) {
+      await request(`/pictures/${encodeURIComponent(pictureId)}`, {
+        method: "DELETE",
+      });
     },
   };
 }

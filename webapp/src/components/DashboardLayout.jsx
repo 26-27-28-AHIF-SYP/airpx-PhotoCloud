@@ -17,6 +17,8 @@ function DashboardLayout({
   albumsOpen,
   onToggleAlbums,
   onShowAllPhotos,
+  onCreateAlbum,
+  onDeleteAlbum,
   onSelectAlbum,
   onShowAdminDashboard,
   onShowUserDashboard,
@@ -41,6 +43,8 @@ function DashboardLayout({
           albumsOpen={albumsOpen}
           albums={albums}
           albumsLoading={albumsLoading}
+          onCreateAlbum={onCreateAlbum}
+          onDeleteAlbum={onDeleteAlbum}
           onSelectAlbum={onSelectAlbum}
           onShowAllPhotos={onShowAllPhotos}
           onToggleAlbums={onToggleAlbums}

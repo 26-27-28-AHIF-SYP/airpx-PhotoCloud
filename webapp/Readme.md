@@ -2,14 +2,25 @@
 
 Die React/Vite-Web-App verwendet ausschließlich den PhotoCloud-Backend-Server.
 Es gibt keinen Mock-Modus und keine eingebauten Beispielkonten, Fotos, Alben,
-Benachrichtigungen oder Admin-Kennzahlen. Ohne API-Konfiguration zeigt die App
-eine Konfigurationsmeldung statt Beispieldaten.
+Benachrichtigungen oder Admin-Kennzahlen. Die öffentliche Startseite ist auch
+ohne API-Konfiguration erreichbar. Erst unter `/login` zeigt die App bei
+fehlender API-Adresse einen Konfigurationshinweis statt des Anmeldeformulars.
 
 Die UI ist nach Verantwortlichkeiten aufgeteilt: gemeinsame Layout- und
 Darstellungskomponenten liegen in `src/components/`, Seiten nach
-Funktionsbereich in `src/features/`, der API-Client in `src/services/` und
-wiederverwendbare Helfer in `src/utils/`. `src/App.jsx` koordiniert Ansichten
-und den Serverzustand.
+Funktionsbereich in `src/features/`, öffentliche Seiten in `src/home/`, der
+API-Client in `src/services/` und wiederverwendbare Helfer in `src/utils/`.
+`src/App.jsx` koordiniert Ansichten und den Serverzustand.
+
+## Öffentliche Seiten
+
+- `/` zeigt die öffentliche Startseite mit Informationen zum Foto-Workflow.
+- `/login` zeigt die API-Anmeldung, sofern `VITE_API_BASE_URL` konfiguriert
+  ist; andernfalls erscheint dort der Konfigurationshinweis.
+- `/register` ist derzeit nur ein Platzhalter zur Servereinrichtung. Die
+  eingegebenen Werte werden weder übertragen noch gespeichert; eine
+  Registrierung über die Web-Oberfläche ist noch nicht verfügbar.
+- `/getstarted` ist derzeit ein Platzhalter ohne weitere Funktion.
 
 ## Lokal starten
 
@@ -61,10 +72,13 @@ mit Beispieldaten gefüllt.
 
 ## Backend
 
-Die API unterstützt Login und Registrierung, geschützte Fotoabfragen und
--Uploads sowie die geschützte Liste persönlicher Alben. Admin-Konten können
-die Kontenliste abfragen. Ein bestehender Bootstrap-Account kann über
-`AUTH_BOOTSTRAP_ROLE=ADMIN` in `backend/.env` zum Administrator gemacht werden.
+Das Backend unterstützt Login und Registrierung über `POST /api/auth/register`,
+geschützte Fotoabfragen und -Uploads sowie die geschützte Liste persönlicher
+Alben. Die Web-Oberfläche bietet derzeit keine Konto-Registrierung; ihre Route
+`/register` ist nur der oben beschriebene Platzhalter zur Servereinrichtung.
+Admin-Konten können die Kontenliste abfragen. Ein bestehender Bootstrap-Account
+kann über `AUTH_BOOTSTRAP_ROLE=ADMIN` in `backend/.env` zum Administrator
+gemacht werden.
 Die Einstellung wird beim Backend-Start auf diesen Bootstrap-Account
 angewendet; dessen Passwort wird dabei nicht geändert. Setze den Wert für
 normale Konten auf `USER`.

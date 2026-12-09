@@ -358,6 +358,96 @@ class PictureResourceTest {
     }
 
     @Test
+    void pictureCanBeCopiedMovedAndRemovedFromAlbums() {
+        TestUser owner = registerUser();
+        Account account = accountRepository.findByEmail(owner.email()).orElseThrow();
+        Album source = createAlbum(account, "source album");
+        Album target = createAlbum(account, "target album");
+        long pictureId = uploadRequest(owner.token(), randomPng(), "album-photo.png")
+                .multiPart("albumId", source.getId().toString())
+                .post("/api/pictures")
+                .then()
+                .statusCode(201)
+                .extract()
+                .jsonPath()
+                .getLong("id");
+
+        Response copied = given().auth()
+                .oauth2(owner.token())
+                .contentType("application/json")
+                .body("""
+                {"albumId":%d,"operation":"COPY"}
+                """.formatted(target.getId()))
+                .put("/api/pictures/" + pictureId + "/albums");
+        copied.then().statusCode(200);
+        assertThat(copied.jsonPath().getList("albumIds", Long.class), containsInAnyOrder(source.getId(), target.getId()));
+
+        Response moved = given().auth()
+                .oauth2(owner.token())
+                .contentType("application/json")
+                .body("""
+                {"albumId":%d,"operation":"MOVE"}
+                """.formatted(target.getId()))
+                .put("/api/pictures/" + pictureId + "/albums");
+        moved.then().statusCode(200);
+        assertThat(moved.jsonPath().getList("albumIds", Long.class), contains(target.getId()));
+
+        given().auth()
+                .oauth2(owner.token())
+                .contentType("application/json")
+                .body("""
+                {"albumId":null,"operation":"MOVE"}
+                """)
+                .put("/api/pictures/" + pictureId + "/albums")
+                .then()
+                .statusCode(200)
+                .body("albumIds", empty());
+
+        List<java.util.Map<String, Object>> listedPictures = given().auth()
+                .oauth2(owner.token())
+                .get("/api/pictures")
+                .then()
+                .statusCode(200)
+                .extract()
+                .jsonPath()
+                .getList("$");
+        Object albumIds = listedPictures.stream()
+                .filter(item -> ((Number) item.get("id")).longValue() == pictureId)
+                .findFirst()
+                .orElseThrow()
+                .get("albumIds");
+        assertThat(albumIds, equalTo(List.of()));
+    }
+
+    @Test
+    void pictureAlbumChangesRequireOwnedPictureAndTargetAlbum() {
+        String ownerToken = token("test@example.com", "correct horse battery staple");
+        long pictureId = upload(ownerToken, randomPng());
+        TestUser other = registerUser();
+        Album foreignAlbum = createAlbum(
+                accountRepository.findByEmail(other.email()).orElseThrow(), "foreign album");
+
+        given().auth()
+                .oauth2(ownerToken)
+                .contentType("application/json")
+                .body("""
+                {"albumId":%d,"operation":"COPY"}
+                """.formatted(foreignAlbum.getId()))
+                .put("/api/pictures/" + pictureId + "/albums")
+                .then()
+                .statusCode(400);
+        given().auth()
+                .oauth2(other.token())
+                .contentType("application/json")
+                .body("""
+                {"albumId":%d,"operation":"COPY"}
+                """.formatted(foreignAlbum.getId()))
+                .put("/api/pictures/" + pictureId + "/albums")
+                .then()
+                .statusCode(404);
+    }
+
+    @Test
     void listPaginatesWithStableOrderAndCapsPageSize() {
         TestUser user = registerUser();
         List<Long> uploadedIds = new ArrayList<>();
@@ -474,6 +564,38 @@ class PictureResourceTest {
         Response file = given().auth().oauth2(token).get("/api/pictures/" + pictureId);
         file.then().statusCode(200).contentType(PNG_CONTENT_TYPE);
         assertThat(file.asByteArray(), equalTo(content));
+    }
+
+    @Test
+    void ownerCanDeletePictureAndStoredFile() throws Exception {
+        String ownerToken = token("test@example.com", "correct horse battery staple");
+        long pictureId = upload(ownerToken, randomPng());
+        Picture picture = pictureRepository.findById(pictureId).orElseThrow();
+        Path storedFile = Path.of("target/test-photos").resolve(picture.getStorageName());
+        assertThat(Files.isRegularFile(storedFile), is(true));
+
+        given().auth()
+                .oauth2(ownerToken)
+                .delete("/api/pictures/" + pictureId)
+                .then()
+                .statusCode(204);
+
+        assertThat(Files.exists(storedFile), is(false));
+        given().auth().oauth2(ownerToken).get("/api/pictures/" + pictureId).then().statusCode(404);
+    }
+
+    @Test
+    void anotherAccountCannotDeletePicture() {
+        String ownerToken = token("test@example.com", "correct horse battery staple");
+        long pictureId = upload(ownerToken, randomPng());
+        TestUser other = registerUser();
+
+        given().auth()
+                .oauth2(other.token())
+                .delete("/api/pictures/" + pictureId)
+                .then()
+                .statusCode(404);
+        given().auth().oauth2(ownerToken).get("/api/pictures/" + pictureId).then().statusCode(200);
     }
 
     @Test

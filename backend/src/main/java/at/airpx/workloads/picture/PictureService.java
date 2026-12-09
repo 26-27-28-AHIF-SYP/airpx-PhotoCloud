@@ -1,6 +1,7 @@
 package at.airpx.workloads.picture;
 
 import at.airpx.model.picture.PictureDTO;
+import at.airpx.model.picture.PictureAlbumOperation;
 import java.util.List;
 import java.util.Optional;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
@@ -21,4 +22,11 @@ public interface PictureService {
             String albumId);
 
     Optional<PictureFile> load(long accountId, long pictureId);
+
+    boolean delete(long accountId, long pictureId);
+
+    Optional<PictureDTO> updateAlbumMembership(
+            long accountId, long pictureId, Long albumId, PictureAlbumOperation operation);
+
+    void deleteOwned(long accountId, List<Long> pictureIds);
 }

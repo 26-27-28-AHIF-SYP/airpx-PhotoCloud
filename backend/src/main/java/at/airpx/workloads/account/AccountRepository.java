@@ -12,5 +12,11 @@ public interface AccountRepository {
 
     Optional<Account> findById(long id);
 
+    long countByRole(AccountRole role);
+
+    boolean hasRelatedData(long accountId);
+
+    void delete(Account account);
+
     void persist(Account account);
 }

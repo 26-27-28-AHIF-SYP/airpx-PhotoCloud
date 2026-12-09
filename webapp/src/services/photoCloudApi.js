@@ -209,5 +209,16 @@ export function createPhotoCloudApi({ baseUrl, accessToken, tokenType = "Bearer"
         method: "DELETE",
       });
     },
+
+    async updatePictureAlbum(pictureId, { albumId, operation }) {
+      const response = await request(
+        `/pictures/${encodeURIComponent(pictureId)}/albums`,
+        {
+          method: "PUT",
+          body: JSON.stringify({ albumId, operation: operation.toUpperCase() }),
+        },
+      );
+      return readJson(response);
+    },
   };
 }

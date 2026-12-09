@@ -7,9 +7,9 @@ import java.util.Optional;
 public interface AlbumRepository {
     List<Album> findByOwnerId(long ownerId);
 
-    Optional<Album> findByIdAndOwner(long albumId, long ownerId);
-
     Optional<Album> findById(long albumId);
+
+    Optional<Album> findByIdAndOwner(long albumId, long ownerId);
 
     List<Album> findVisibleTo(long accountId);
 
@@ -20,6 +20,12 @@ public interface AlbumRepository {
     boolean canAdd(long albumId, long accountId);
 
     Optional<Picture> findPictureOwnedBy(long pictureId, long ownerId);
+
+    List<Long> findPictureIdsByAlbumIdAndOwner(long albumId, long ownerId);
+
+    boolean movePicturesAndDeleteOwned(long albumId, long targetAlbumId, long ownerId);
+
+    boolean deleteOwned(long albumId, long ownerId);
 
     void delete(Album album);
 

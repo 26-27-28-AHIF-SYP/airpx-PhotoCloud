@@ -1,13 +1,18 @@
 package at.airpx.workloads.picture;
 
+import at.airpx.workloads.account.Account;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.Query;
 import jakarta.persistence.EntityManager;
+import jakarta.transaction.Transactional;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.StringJoiner;
 
 @ApplicationScoped
 public class PictureRepositoryImpl implements PictureRepository {
+    private static final int DELETE_BATCH_SIZE = 500;
     private final EntityManager em;
 
     public PictureRepositoryImpl(EntityManager em) {
@@ -77,6 +82,54 @@ public class PictureRepositoryImpl implements PictureRepository {
     @Override
     public Optional<Picture> findById(long pictureId) {
         return Optional.ofNullable(em.find(Picture.class, pictureId));
+    }
+
+    @Override
+    public Optional<Picture> findByIdAndOwner(long pictureId, long ownerId) {
+        return em.createQuery(
+                        "select p from Picture p where p.id = :pictureId and p.owner.id = :ownerId", Picture.class)
+                .setParameter("pictureId", pictureId)
+                .setParameter("ownerId", ownerId)
+                .getResultStream()
+                .findFirst();
+    }
+
+    @Override
+    public List<Picture> findByIdsAndOwner(List<Long> pictureIds, long ownerId) {
+        if (pictureIds.isEmpty()) return List.of();
+        return em.createQuery(
+                        "select p from Picture p where p.id in :pictureIds and p.owner.id = :ownerId", Picture.class)
+                .setParameter("pictureIds", pictureIds)
+                .setParameter("ownerId", ownerId)
+                .getResultList();
+    }
+
+    @Override
+    @Transactional
+    public void deleteAllOwned(List<Long> pictureIds, long ownerId) {
+        List<Picture> ownedPictures = findByIdsAndOwner(pictureIds, ownerId);
+        List<Long> ownedIds = ownedPictures.stream().map(Picture::getId).toList();
+        for (int start = 0; start < ownedIds.size(); start += DELETE_BATCH_SIZE) {
+            List<Long> batch = ownedIds.subList(start, Math.min(start + DELETE_BATCH_SIZE, ownedIds.size()));
+            em.createQuery("update Account a set a.profilePicture = null where a.profilePicture.id in :pictureIds")
+                    .setParameter("pictureIds", batch)
+                    .executeUpdate();
+            deletePictureRelations("album_pictures", batch);
+            deletePictureRelations("picture_metadata", batch);
+            deletePictureRelations("picture_face_recognitions", batch);
+            deletePictureRelations("picture_tag", batch);
+        }
+        ownedPictures.forEach(em::remove);
+    }
+
+    private void deletePictureRelations(String table, List<Long> pictureIds) {
+        StringJoiner parameters = new StringJoiner(", ");
+        for (int index = 0; index < pictureIds.size(); index++) parameters.add(":picture" + index);
+        Query query = em.createNativeQuery("DELETE FROM " + table + " WHERE picture_id IN (" + parameters + ")");
+        for (int index = 0; index < pictureIds.size(); index++) {
+            query.setParameter("picture" + index, pictureIds.get(index));
+        }
+        query.executeUpdate();
     }
 
     @Override

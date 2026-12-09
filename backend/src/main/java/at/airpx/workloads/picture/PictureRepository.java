@@ -17,6 +17,12 @@ public interface PictureRepository {
 
     Optional<Picture> findById(long pictureId);
 
+    Optional<Picture> findByIdAndOwner(long pictureId, long ownerId);
+
+    List<Picture> findByIdsAndOwner(List<Long> pictureIds, long ownerId);
+
+    void deleteAllOwned(List<Long> pictureIds, long ownerId);
+
     boolean canRead(long pictureId, long accountId);
 
     void persist(Picture picture);

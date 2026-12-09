@@ -14,4 +14,6 @@ public interface AuthService {
     Optional<Long> authenticatedAccountId(String token);
 
     Optional<AccountRole> authenticatedRole(String token);
+
+    void revokeSessionsForAccount(long accountId);
 }

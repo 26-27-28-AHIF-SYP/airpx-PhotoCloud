@@ -412,6 +412,43 @@ class PictureResourceTest {
     }
 
     @Test
+    void listIncludesReadableAlbumPicturesOnceAndExcludesPicturesWithoutReadAccess() {
+        String ownerToken = token("test@example.com", "correct horse battery staple");
+        long pictureId = upload(ownerToken, randomPng());
+        TestUser collaborator = registerUser();
+        TestUser unauthorized = registerUser();
+        Account owner = accountRepository.findByEmail("test@example.com").orElseThrow();
+
+        Album firstReadableAlbum = createAlbum(owner, "first readable album");
+        Album secondReadableAlbum = createAlbum(owner, "second readable album");
+        Album restrictedAlbum = createAlbum(owner, "restricted album");
+        grantAlbumPermission(firstReadableAlbum, pictureId, collaborator.email(), true);
+        grantAlbumPermission(secondReadableAlbum, pictureId, collaborator.email(), true);
+        grantAlbumPermission(restrictedAlbum, pictureId, collaborator.email(), false);
+        grantAlbumPermission(restrictedAlbum, pictureId, unauthorized.email(), false);
+
+        Response accessiblePage = given().auth()
+                .oauth2(collaborator.token())
+                .queryParam("page", 1)
+                .queryParam("size", 1)
+                .get("/api/pictures");
+        accessiblePage
+                .then()
+                .statusCode(200)
+                .header("X-Total-Count", "1")
+                .body("size()", is(1))
+                .body("[0].id", equalTo((int) pictureId));
+
+        given().auth()
+                .oauth2(unauthorized.token())
+                .get("/api/pictures")
+                .then()
+                .statusCode(200)
+                .header("X-Total-Count", "0")
+                .body("size()", is(0));
+    }
+
+    @Test
     void listRejectsNonPositivePageParameters() {
         String token = token("test@example.com", "correct horse battery staple");
         given().auth()

@@ -67,10 +67,10 @@ public class PictureServiceImpl implements PictureService {
     public PicturePage list(long accountId, int page, int size) {
         if (page < 1 || size < 1) throw new IllegalArgumentException("page and size must be positive");
         int effectiveSize = Math.min(size, pageSizeMax);
-        long total = pictures.countByOwnerId(accountId);
+        long total = pictures.countAccessibleTo(accountId);
         long offset = (long) (page - 1) * effectiveSize;
         if (offset > Integer.MAX_VALUE) return new PicturePage(List.of(), page, effectiveSize, total);
-        List<PictureDTO> content = pictures.findByOwnerId(accountId, (int) offset, effectiveSize).stream()
+        List<PictureDTO> content = pictures.findAccessibleTo(accountId, (int) offset, effectiveSize).stream()
                 .map(mapper::toDTO)
                 .toList();
         return new PicturePage(content, page, effectiveSize, total);

@@ -1,24 +1,17 @@
 import React from "react";
-import { SharedAlbumCard } from "../../components/SharedAlbumCard.jsx";
-import { recentlySharedAlbums } from "../../data/mockData.js";
+import { Icon } from "../../components/Icon.jsx";
 
-function SharedAlbumsPage({ onOpenAlbum }) {
+function SharedAlbumsPage() {
   return (
-          <section aria-labelledby="all-shared-albums-title" className="shared-library">
-            <div className="shared-library-heading">
-              <h2 id="all-shared-albums-title">Alle geteilten Alben</h2>
-              <span>{recentlySharedAlbums.length} Alben</span>
-            </div>
-            <div className="shared-library-grid">
-              {recentlySharedAlbums.map((album) => (
-                <SharedAlbumCard
-                  album={album}
-                  key={album.id}
-                  onOpen={() => onOpenAlbum(album.id)}
-                />
-              ))}
-            </div>
-          </section>
+    <section aria-labelledby="all-shared-albums-title" className="shared-library">
+      <div className="shared-library-heading">
+        <h2 id="all-shared-albums-title">Geteilte Alben</h2>
+      </div>
+      <div className="empty-state">
+        <Icon name="shared" size={24} />
+        <strong>Freigaben sind noch nicht mit dem Server verbunden</strong>
+      </div>
+    </section>
   );
 }
 

@@ -19,6 +19,9 @@ test("login posts credentials to the configured API root", async () => {
         accessToken: "test-token",
         tokenType: "Bearer",
         expiresAt: "2026-12-03T20:00:00Z",
+        username: "test-user",
+        email: "user@example.at",
+        role: "USER",
       });
     },
   });
@@ -61,6 +64,38 @@ test("picture listing sends bearer auth and follows the backend page headers", a
   assert.equal(requests[0].url, "/api/pictures?page=1&size=100");
   assert.equal(requests[1].url, "/api/pictures?page=2&size=100");
   assert.equal(requests[0].options.headers.get("Authorization"), "Bearer test-token");
+});
+
+test("album listing sends bearer auth to the configured API", async () => {
+  let request;
+  const api = createPhotoCloudApi({
+    baseUrl: "/api",
+    accessToken: "test-token",
+    fetchImpl: async (url, options) => {
+      request = { url, options };
+      return jsonResponse([]);
+    },
+  });
+
+  assert.deepEqual(await api.listAlbums(), []);
+  assert.equal(request.url, "/api/albums");
+  assert.equal(request.options.headers.get("Authorization"), "Bearer test-token");
+});
+
+test("admin user listing sends bearer auth to the protected endpoint", async () => {
+  let request;
+  const api = createPhotoCloudApi({
+    baseUrl: "/api",
+    accessToken: "admin-token",
+    fetchImpl: async (url, options) => {
+      request = { url, options };
+      return jsonResponse([]);
+    },
+  });
+
+  assert.deepEqual(await api.listAdminUsers(), []);
+  assert.equal(request.url, "/api/admin/users");
+  assert.equal(request.options.headers.get("Authorization"), "Bearer admin-token");
 });
 
 test("uploads multipart data without overriding the browser content type", async () => {

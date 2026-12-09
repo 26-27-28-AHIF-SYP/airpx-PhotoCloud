@@ -24,7 +24,7 @@ function ApiLoginPage({ onLogin }) {
       <form className="api-login-card" onSubmit={submit}>
         <p className="detail-kicker">AIRPX PHOTOCLOUD</p>
         <h1>Mit deinem Server verbinden</h1>
-        <p>Die Anmeldung verbindet diese Vorschau mit dem konfigurierten PhotoCloud-Server.</p>
+        <p>Melde dich bei deinem PhotoCloud-Server an, um deine Fotos zu öffnen.</p>
         <label>
           E-Mail
           <input

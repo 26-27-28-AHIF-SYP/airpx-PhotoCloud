@@ -3520,3 +3520,202 @@ input:focus-visible {
     padding-left: 11px;
   }
 }
+
+.album-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.album-nav-row .album-toggle {
+  width: auto;
+  min-width: 0;
+  flex: 1;
+}
+
+.album-create-button,
+.album-delete-button {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #9a7169;
+  cursor: pointer;
+}
+
+.album-create-button {
+  width: 34px;
+  height: 34px;
+}
+
+.album-create-button:hover,
+.album-delete-button:hover {
+  background: rgb(217 79 77 / 12%);
+  color: var(--berry-dark);
+}
+
+.album-create-button:disabled {
+  cursor: wait;
+  opacity: 0.5;
+}
+
+.album-tree-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 2px;
+}
+
+.album-tree-item {
+  width: auto;
+  min-width: 0;
+  flex: 1;
+}
+
+.album-delete-button {
+  width: 25px;
+  height: 25px;
+  opacity: 0.65;
+}
+
+.dialog-backdrop {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgb(42 28 26 / 48%);
+}
+
+.crud-dialog {
+  width: min(100%, 520px);
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  box-shadow: 0 24px 80px rgb(34 22 20 / 22%);
+}
+
+.crud-dialog .utility-form {
+  display: grid;
+  gap: 16px;
+}
+
+.crud-dialog h2 {
+  margin: 0;
+  color: var(--ink);
+  font-family: Manrope, sans-serif;
+  font-size: 19px;
+}
+
+.crud-dialog .utility-form > label {
+  display: grid;
+  gap: 7px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.crud-dialog input,
+.crud-dialog select,
+.admin-create-user-form input,
+.admin-create-user-form select,
+.admin-user-role select {
+  min-width: 0;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fffaf7;
+  color: var(--ink);
+  font: inherit;
+}
+
+.crud-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+.crud-dialog-actions .detail-action-button {
+  font-size: 11px;
+}
+
+.detail-action-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.admin-create-user-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 4px 0 15px;
+  padding: 14px;
+  border: 1px solid rgb(177 77 57 / 13%);
+  border-radius: 12px;
+  background: rgb(255 250 247 / 80%);
+}
+
+.admin-create-user-form label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  color: #795a51;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.admin-create-user-form input,
+.admin-create-user-form select {
+  width: 100%;
+  font-size: 11px;
+}
+
+.admin-create-user-form button {
+  justify-self: start;
+  align-self: end;
+}
+
+.admin-user-row {
+  grid-template-columns: 31px minmax(100px, 1fr) minmax(82px, auto) auto auto;
+  cursor: default;
+}
+
+.admin-user-row:hover {
+  background: transparent;
+}
+
+.admin-user-role select {
+  min-height: 30px;
+  padding: 4px 7px;
+  font-size: 10px;
+}
+
+.admin-user-row > .detail-action-button {
+  min-height: 30px;
+  padding: 5px 8px;
+}
+
+@media (max-width: 680px) {
+  .admin-create-user-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-user-row {
+    grid-template-columns: 28px minmax(70px, 1fr) auto auto;
+    gap: 6px;
+  }
+
+  .admin-user-row > :nth-child(4) {
+    display: none;
+  }
+
+  .admin-user-row > :nth-child(5) {
+    display: inline-flex;
+  }
+}

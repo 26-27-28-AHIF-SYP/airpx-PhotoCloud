@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { DashboardLayout } from "./components/DashboardLayout.jsx";
+import { AlbumManagementDialog } from "./components/AlbumManagementDialog.jsx";
 import { PhotoDetail } from "./components/PhotoDetail.jsx";
 import { AdminDashboard } from "./features/admin/AdminDashboard.jsx";
 import { OverviewPage } from "./features/photos/OverviewPage.jsx";
@@ -94,6 +95,8 @@ function App() {
   const [adminUsers, setAdminUsers] = useState([]);
   const [adminStatus, setAdminStatus] = useState("idle");
   const [adminError, setAdminError] = useState("");
+  const [adminActionError, setAdminActionError] = useState("");
+  const [albumDialog, setAlbumDialog] = useState(null);
   const [utilityPage, setUtilityPage] = useState("");
   const [dashboardMode, setDashboardMode] = useState("user");
   const [search, setSearch] = useState("");
@@ -165,6 +168,8 @@ function App() {
     setPhotos([]);
     setAlbums([]);
     setAdminUsers([]);
+    setAdminActionError("");
+    setAlbumDialog(null);
     setSelectedPhoto(null);
     setSelectedAlbum(null);
     setDashboardMode("user");
@@ -345,6 +350,110 @@ function App() {
     setUtilityPage("");
   };
 
+  const handleCreateAlbum = async (name) => {
+    try {
+      await apiClient.createAlbum(name);
+      setAlbumsOpen(true);
+      setApiReload((current) => current + 1);
+      showNotice(`Album „${name}“ wurde angelegt.`);
+      return true;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        handleApiLogout();
+      } else {
+        showNotice(error.message || "Album konnte nicht angelegt werden.");
+      }
+      return false;
+    }
+  };
+
+  const handleDeleteAlbum = async (albumId, moveToAlbumId) => {
+    try {
+      await apiClient.deleteAlbum(albumId, { moveToAlbumId });
+      if (String(selectedAlbum) === String(albumId)) setSelectedAlbum(null);
+      setApiReload((current) => current + 1);
+      showNotice(
+        moveToAlbumId
+          ? "Fotos wurden verschoben und das Album gelöscht."
+          : "Album und Fotos wurden endgültig gelöscht.",
+      );
+      return true;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        handleApiLogout();
+      } else {
+        showNotice(error.message || "Album konnte nicht gelöscht werden.");
+      }
+      return false;
+    }
+  };
+
+  const handleDeletePhoto = async (photo) => {
+    if (!window.confirm(`„${photo.filename}“ endgültig vom Server löschen?`)) return;
+    try {
+      await apiClient.deletePicture(photo.id);
+      setSelectedPhoto(null);
+      setApiReload((current) => current + 1);
+      showNotice("Foto wurde endgültig gelöscht.");
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        handleApiLogout();
+      } else {
+        showNotice(error.message || "Foto konnte nicht gelöscht werden.");
+      }
+    }
+  };
+
+  const handleCreateAdminUser = async (user) => {
+    setAdminActionError("");
+    try {
+      const createdUser = await apiClient.createAdminUser(user);
+      setAdminUsers((current) => [...current, createdUser]);
+      return true;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        handleApiLogout();
+      } else {
+        setAdminActionError(error.message || "Nutzerkonto konnte nicht angelegt werden.");
+      }
+      return false;
+    }
+  };
+
+  const handleChangeAdminUserRole = async (userId, role) => {
+    setAdminActionError("");
+    try {
+      const updatedUser = await apiClient.changeAdminUserRole(userId, role);
+      setAdminUsers((current) =>
+        current.map((user) => (user.id === userId ? updatedUser : user)),
+      );
+      return true;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        handleApiLogout();
+      } else {
+        setAdminActionError(error.message || "Nutzerrolle konnte nicht geändert werden.");
+      }
+      return false;
+    }
+  };
+
+  const handleDeleteAdminUser = async (userId) => {
+    setAdminActionError("");
+    try {
+      await apiClient.deleteAdminUser(userId);
+      setAdminUsers((current) => current.filter((user) => user.id !== userId));
+      return true;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        handleApiLogout();
+      } else {
+        setAdminActionError(error.message || "Nutzerkonto konnte nicht gelöscht werden.");
+      }
+      return false;
+    }
+  };
+
   const pageTitle = selectedPhoto
     ? selectedPhoto.title
     : selectedAlbum
@@ -424,6 +533,11 @@ function App() {
   } else if (isAdminView) {
     page = (
       <AdminDashboard
+        actionError={adminActionError}
+        currentUserEmail={apiSession.email}
+        onChangeUserRole={handleChangeAdminUserRole}
+        onCreateUser={handleCreateAdminUser}
+        onDeleteUser={handleDeleteAdminUser}
         users={adminUsers}
         usersError={adminError}
         usersStatus={adminStatus}
@@ -437,7 +551,7 @@ function App() {
           canEdit: false,
           canToggleFavorite: false,
           canManageAlbums: false,
-          canDelete: false,
+          canDelete: true,
         }}
         dimensions={photoDimensions[selectedPhoto.id]}
         loadImage={apiClient.loadPicture}
@@ -446,6 +560,7 @@ function App() {
         onDimensions={(width, height) =>
           recordPhotoDimensions(selectedPhoto.id, width, height)
         }
+        onDelete={() => handleDeletePhoto(selectedPhoto)}
         photo={selectedPhoto}
       />
     );
@@ -489,6 +604,8 @@ function App() {
       isAdminView={isAdminView}
       notice={notice}
       onLogout={handleApiLogout}
+      onCreateAlbum={() => setAlbumDialog({ type: "create" })}
+      onDeleteAlbum={(albumId) => setAlbumDialog({ type: "delete", albumId })}
       onSearchChange={setSearch}
       onShowAdminDashboard={showAdminDashboard}
       onShowUserDashboard={showUserDashboard}
@@ -510,6 +627,13 @@ function App() {
       uploadInput={uploadInput}
     >
       {page}
+      <AlbumManagementDialog
+        albums={flatAlbums}
+        dialog={albumDialog}
+        onCancel={() => setAlbumDialog(null)}
+        onCreate={handleCreateAlbum}
+        onDelete={handleDeleteAlbum}
+      />
     </DashboardLayout>
   );
 }

@@ -35,17 +35,23 @@ gespeichert. Profilname und Rolle kommen aus der Login-Antwort. Die Rolle
 `ADMIN` wird serverseitig geprüft; die UI-Umschaltung aus dem früheren Mockup
 existiert nicht mehr.
 
-Fotos und persönliche Alben werden vom angemeldeten Konto geladen. Die
-Navigationspunkte **Alben** und **Teilen** bleiben auch bei leeren Listen
-sichtbar. Für leere Foto- und Albumlisten erscheinen echte Leerzustände.
+Fotos und persönliche Alben werden vom angemeldeten Konto geladen. Eigene
+Fotos können gelöscht werden. Alben können angelegt und gelöscht werden;
+beim Löschen lassen sich die enthaltenen Fotos in ein anderes Album
+verschieben oder dauerhaft vom Server entfernen. Die Navigationspunkte
+**Alben** und **Teilen** bleiben auch bei leeren Listen sichtbar. Für leere
+Foto- und Albumlisten erscheinen echte Leerzustände.
 Freigaben, Benachrichtigungen, Abo-/Speicherdetails, Gerätesynchronisierung
 sowie Servermetriken zeigen transparent an, wenn dafür noch keine
 Backend-Schnittstelle vorhanden ist.
 
 Der Admin-Bereich zeigt die echte Kontenliste aus `GET /api/admin/users`.
-Speicherlimits, Kontenänderungen, Jobs, Share-Links und Hostmetriken sind noch
-nicht über Backend-Endpunkte verfügbar und werden nicht mit Beispieldaten
-gefüllt.
+Administratoren können Konten mit einer USER- oder ADMIN-Rolle erstellen,
+Rollen ändern und Konten ohne zugehörige Fotos, Alben oder andere Daten
+löschen. Selbstlöschung und das Entfernen oder Herabstufen des letzten
+Administrators sind gesperrt. Speicherlimits, Jobs, Share-Links und
+Hostmetriken sind noch nicht über Backend-Endpunkte verfügbar und werden nicht
+mit Beispieldaten gefüllt.
 
 ## Backend
 

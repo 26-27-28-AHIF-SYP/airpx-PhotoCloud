@@ -1,8 +1,62 @@
-import React from "react";
+import React, { useState } from "react";
 import { AdminSection } from "../../components/AdminSection.jsx";
 import { Icon } from "../../components/Icon.jsx";
 
-function AdminUsersPanel({ users, status, error }) {
+function AdminUsersPanel({
+  actionError,
+  currentUserEmail,
+  users,
+  status,
+  error,
+  onChangeRole,
+  onCreateUser,
+  onDeleteUser,
+}) {
+  const [newUser, setNewUser] = useState({
+    username: "",
+    email: "",
+    password: "",
+    role: "USER",
+  });
+  const [isCreating, setIsCreating] = useState(false);
+  const [pendingUserId, setPendingUserId] = useState(null);
+
+  const createUser = async (event) => {
+    event.preventDefault();
+    setIsCreating(true);
+    try {
+      if (await onCreateUser(newUser)) {
+        setNewUser({ username: "", email: "", password: "", role: "USER" });
+      }
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  const changeRole = async (user, role) => {
+    if (role === user.role) return;
+    setPendingUserId(user.id);
+    try {
+      await onChangeRole(user.id, role);
+    } finally {
+      setPendingUserId(null);
+    }
+  };
+
+  const deleteUser = async (user) => {
+    if (!window.confirm(
+      `Nutzerkonto „${user.username}“ löschen? Das ist nur möglich, wenn keine Fotos oder Alben dazugehören.`,
+    )) {
+      return;
+    }
+    setPendingUserId(user.id);
+    try {
+      await onDeleteUser(user.id);
+    } finally {
+      setPendingUserId(null);
+    }
+  };
+
   return (
     <AdminSection
       badge={`${users.length} Konten`}
@@ -11,6 +65,53 @@ function AdminUsersPanel({ users, status, error }) {
       id="admin-users"
       title="Nutzerverwaltung"
     >
+      <form className="admin-create-user-form" onSubmit={createUser}>
+        <label>
+          Nutzername
+          <input
+            maxLength={100}
+            onChange={(event) => setNewUser((value) => ({ ...value, username: event.target.value }))}
+            required
+            value={newUser.username}
+          />
+        </label>
+        <label>
+          E-Mail
+          <input
+            autoComplete="email"
+            maxLength={100}
+            onChange={(event) => setNewUser((value) => ({ ...value, email: event.target.value }))}
+            required
+            type="email"
+            value={newUser.email}
+          />
+        </label>
+        <label>
+          Startpasswort
+          <input
+            autoComplete="new-password"
+            minLength={8}
+            onChange={(event) => setNewUser((value) => ({ ...value, password: event.target.value }))}
+            required
+            type="password"
+            value={newUser.password}
+          />
+        </label>
+        <label>
+          Rolle
+          <select
+            onChange={(event) => setNewUser((value) => ({ ...value, role: event.target.value }))}
+            value={newUser.role}
+          >
+            <option value="USER">Nutzer</option>
+            <option value="ADMIN">Administrator</option>
+          </select>
+        </label>
+        <button className="detail-action-button" disabled={isCreating} type="submit">
+          {isCreating ? "Wird angelegt …" : "Nutzer anlegen"}
+        </button>
+      </form>
+      {actionError && <p className="form-error" role="alert">{actionError}</p>}
       {status === "loading" ? (
         <p role="status">Nutzer werden geladen …</p>
       ) : error ? (
@@ -26,10 +127,35 @@ function AdminUsersPanel({ users, status, error }) {
                 <strong>{user.username}</strong>
                 <span>{user.email}</span>
               </span>
-              <span className="admin-user-status">{user.role}</span>
+              <label className="admin-user-role">
+                <span className="visually-hidden">Rolle für {user.username}</span>
+                <select
+                  disabled={
+                    user.email.toLocaleLowerCase("de") === currentUserEmail.toLocaleLowerCase("de") ||
+                    pendingUserId === user.id
+                  }
+                  onChange={(event) => void changeRole(user, event.target.value)}
+                  value={user.role}
+                >
+                  <option value="USER">Nutzer</option>
+                  <option value="ADMIN">Admin</option>
+                </select>
+              </label>
               <span className="admin-user-date">
                 {new Date(user.createdAt).toLocaleDateString("de-AT")}
               </span>
+              <button
+                aria-label={`Nutzer ${user.username} löschen`}
+                className="detail-action-button danger"
+                disabled={
+                  user.email.toLocaleLowerCase("de") === currentUserEmail.toLocaleLowerCase("de") ||
+                  pendingUserId === user.id
+                }
+                onClick={() => void deleteUser(user)}
+                type="button"
+              >
+                <Icon name="trash" size={14} />
+              </button>
             </div>
           ))}
         </div>

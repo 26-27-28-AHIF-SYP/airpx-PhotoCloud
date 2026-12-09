@@ -82,6 +82,30 @@ test("album listing sends bearer auth to the configured API", async () => {
   assert.equal(request.options.headers.get("Authorization"), "Bearer test-token");
 });
 
+test("album creation and deletion use owner-scoped mutation endpoints", async () => {
+  const requests = [];
+  const api = createPhotoCloudApi({
+    baseUrl: "/api",
+    accessToken: "test-token",
+    fetchImpl: async (url, options) => {
+      requests.push({ url, options });
+      return options.method === "POST"
+        ? jsonResponse({ id: 8, name: "Trip" }, { status: 201 })
+        : new Response(null, { status: 204 });
+    },
+  });
+
+  assert.deepEqual(await api.createAlbum("Trip"), { id: 8, name: "Trip" });
+  await api.deleteAlbum(8, { moveToAlbumId: 12 });
+
+  assert.equal(requests[0].url, "/api/albums");
+  assert.equal(requests[0].options.method, "POST");
+  assert.deepEqual(JSON.parse(requests[0].options.body), { name: "Trip" });
+  assert.equal(requests[1].url, "/api/albums/8?moveToAlbumId=12");
+  assert.equal(requests[1].options.method, "DELETE");
+  assert.equal(requests[1].options.headers.get("Authorization"), "Bearer test-token");
+});
+
 test("admin user listing sends bearer auth to the protected endpoint", async () => {
   let request;
   const api = createPhotoCloudApi({
@@ -96,6 +120,37 @@ test("admin user listing sends bearer auth to the protected endpoint", async () 
   assert.deepEqual(await api.listAdminUsers(), []);
   assert.equal(request.url, "/api/admin/users");
   assert.equal(request.options.headers.get("Authorization"), "Bearer admin-token");
+});
+
+test("admin user mutations create accounts, update roles and delete accounts", async () => {
+  const requests = [];
+  const api = createPhotoCloudApi({
+    baseUrl: "/api",
+    accessToken: "admin-token",
+    fetchImpl: async (url, options) => {
+      requests.push({ url, options });
+      return options.method === "DELETE"
+        ? new Response(null, { status: 204 })
+        : jsonResponse({ id: 5, role: "ADMIN" }, { status: options.method === "POST" ? 201 : 200 });
+    },
+  });
+  const newUser = {
+    username: "new-user",
+    email: "new@example.com",
+    password: "securePassword123",
+    role: "USER",
+  };
+
+  assert.equal((await api.createAdminUser(newUser)).id, 5);
+  assert.equal((await api.changeAdminUserRole(5, "ADMIN")).role, "ADMIN");
+  await api.deleteAdminUser(5);
+
+  assert.deepEqual(requests.map(({ url, options }) => [url, options.method]), [
+    ["/api/admin/users", "POST"],
+    ["/api/admin/users/5/role", "PUT"],
+    ["/api/admin/users/5", "DELETE"],
+  ]);
+  assert.deepEqual(JSON.parse(requests[0].options.body), newUser);
 });
 
 test("uploads multipart data without overriding the browser content type", async () => {
@@ -139,6 +194,24 @@ test("picture downloads request image content with bearer auth", async () => {
   assert.equal(request.options.headers.get("Authorization"), "Bearer test-token");
   assert.equal(request.options.headers.get("Accept"), "image/jpeg, image/png, image/webp");
   assert.equal(result.type, "image/jpeg");
+});
+
+test("picture deletion sends an authenticated DELETE request", async () => {
+  let request;
+  const api = createPhotoCloudApi({
+    baseUrl: "/api",
+    accessToken: "test-token",
+    fetchImpl: async (url, options) => {
+      request = { url, options };
+      return new Response(null, { status: 204 });
+    },
+  });
+
+  await api.deletePicture(23);
+
+  assert.equal(request.url, "/api/pictures/23");
+  assert.equal(request.options.method, "DELETE");
+  assert.equal(request.options.headers.get("Authorization"), "Bearer test-token");
 });
 
 test("API errors retain the backend message and HTTP status", async () => {

@@ -193,8 +193,7 @@ public class PictureServiceImpl implements PictureService {
         if (!albums.canAdd(parsedAlbumId, accountId)) {
             throw new IllegalArgumentException("account cannot add pictures to this album");
         }
-        return albums.findById(parsedAlbumId)
-                .orElseThrow(() -> new IllegalArgumentException("album not found"));
+        return albums.findById(parsedAlbumId).orElseThrow(() -> new IllegalArgumentException("album not found"));
     }
 
     private static long sizeOf(Path file) {

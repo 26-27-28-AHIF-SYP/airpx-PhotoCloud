@@ -1,6 +1,7 @@
 package at.airpx.workloads.picture;
 
 import at.airpx.model.picture.PictureDTO;
+import at.airpx.model.picture.PictureAlbumOperation;
 import at.airpx.workloads.account.AccountRepository;
 import at.airpx.workloads.album.Album;
 import at.airpx.workloads.album.AlbumRepository;
@@ -11,6 +12,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -20,6 +22,7 @@ import java.time.format.DateTimeParseException;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -70,8 +73,11 @@ public class PictureServiceImpl implements PictureService {
         long total = pictures.countByOwnerId(accountId);
         long offset = (long) (page - 1) * effectiveSize;
         if (offset > Integer.MAX_VALUE) return new PicturePage(List.of(), page, effectiveSize, total);
-        List<PictureDTO> content = pictures.findByOwnerId(accountId, (int) offset, effectiveSize).stream()
-                .map(mapper::toDTO)
+        List<Picture> records = pictures.findByOwnerId(accountId, (int) offset, effectiveSize);
+        Map<Long, List<Long>> albumIdsByPicture =
+                pictures.findAlbumIdsByPictureIds(records.stream().map(Picture::getId).toList(), accountId);
+        List<PictureDTO> content = records.stream()
+                .map(picture -> mapper.toDTO(picture, albumIdsByPicture.getOrDefault(picture.getId(), List.of())))
                 .toList();
         return new PicturePage(content, page, effectiveSize, total);
     }
@@ -171,6 +177,93 @@ public class PictureServiceImpl implements PictureService {
                 .map(picture -> new PictureFile(storagePath(picture.getStorageName()), picture.getMimeType()))
                 .filter(file -> Files.isRegularFile(file.path()));
     }
+
+    @Override
+    public boolean delete(long accountId, long pictureId) {
+        if (pictures.findByIdAndOwner(pictureId, accountId).isEmpty()) return false;
+        deleteOwned(accountId, List.of(pictureId));
+        return true;
+    }
+
+    @Transactional
+    @Override
+    public Optional<PictureDTO> updateAlbumMembership(
+            long accountId, long pictureId, Long albumId, PictureAlbumOperation operation) {
+        Picture picture = pictures.findByIdAndOwner(pictureId, accountId).orElse(null);
+        if (picture == null) return Optional.empty();
+
+        Album targetAlbum = albumId == null
+                ? null
+                : albums.findByIdAndOwner(albumId, accountId)
+                        .orElseThrow(() -> new IllegalArgumentException("album is not owned by this account"));
+        if (operation == PictureAlbumOperation.COPY && targetAlbum == null) {
+            throw new IllegalArgumentException("copy requires a target album");
+        }
+
+        if (operation == PictureAlbumOperation.MOVE) {
+            for (Album album : List.copyOf(picture.getAlbums())) {
+                if (album.getOwner().getId() == accountId) album.removePicture(picture);
+            }
+        }
+        if (targetAlbum != null) targetAlbum.addPicture(picture);
+        return Optional.of(mapper.toDTO(picture));
+    }
+
+    @Override
+    public void deleteOwned(long accountId, List<Long> pictureIds) {
+        List<Picture> ownedPictures = pictures.findByIdsAndOwner(pictureIds, accountId);
+        if (ownedPictures.isEmpty()) return;
+
+        List<StagedPictureFile> stagedFiles = stageFiles(ownedPictures);
+        try {
+            pictures.deleteAllOwned(
+                    ownedPictures.stream().map(Picture::getId).toList(), accountId);
+        } catch (RuntimeException exception) {
+            restoreFiles(stagedFiles, exception);
+            throw exception;
+        }
+        removeStagedFiles(stagedFiles);
+    }
+
+    private List<StagedPictureFile> stageFiles(List<Picture> picturesToDelete) {
+        List<StagedPictureFile> stagedFiles = new java.util.ArrayList<>();
+        for (Picture picture : picturesToDelete) {
+            Path original = storagePath(picture.getStorageName());
+            Path staged = original.resolveSibling(original.getFileName() + ".deleting-" + UUID.randomUUID());
+            try {
+                Files.move(original, staged);
+                stagedFiles.add(new StagedPictureFile(original, staged));
+            } catch (NoSuchFileException ignored) {
+                // The database row can still be removed if the stored file is already missing.
+            } catch (IOException exception) {
+                restoreFiles(stagedFiles, exception);
+                throw new UncheckedIOException("could not stage picture files for deletion", exception);
+            }
+        }
+        return stagedFiles;
+    }
+
+    private static void restoreFiles(List<StagedPictureFile> stagedFiles, Exception failure) {
+        for (StagedPictureFile stagedFile : stagedFiles) {
+            try {
+                Files.move(stagedFile.staged(), stagedFile.original());
+            } catch (IOException restoreFailure) {
+                failure.addSuppressed(restoreFailure);
+            }
+        }
+    }
+
+    private static void removeStagedFiles(List<StagedPictureFile> stagedFiles) {
+        for (StagedPictureFile stagedFile : stagedFiles) {
+            try {
+                Files.deleteIfExists(stagedFile.staged());
+            } catch (IOException exception) {
+                throw new UncheckedIOException("picture metadata was deleted but file cleanup failed", exception);
+            }
+        }
+    }
+
+    private record StagedPictureFile(Path original, Path staged) {}
 
     private static boolean isOwnedBy(Picture picture, long accountId) {
         return picture.getOwner().getId() == accountId;

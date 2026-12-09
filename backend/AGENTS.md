@@ -156,6 +156,9 @@ CORS_ORIGINS
 
 `PHOTO_STORAGE_DIRECTORY` defaults to `./data/photos` in the application and
 is set to `/var/lib/photocloud/photos` by the Compose example. Compose mounts
+the configured container directory on the `photo_data` Docker volume.
+`PHOTO_MAX_BODY_SIZE` sets `quarkus.http.limits.max-body-size` and defaults
+to `100M`.
 that container directory on the `photo_data` Docker volume. `PHOTO_MAX_BODY_SIZE`
 sets `quarkus.http.limits.max-body-size` and defaults to `100M`.
 `CORS_ORIGINS` is a comma-separated list of exact allowed browser origins in
@@ -186,15 +189,32 @@ The currently implemented endpoints are:
 ```text
 GET  /api
 GET  /api/albums
+POST /api/albums
+PUT  /api/albums/{albumId}
+DELETE /api/albums/{albumId}
+POST /api/albums/{albumId}/pictures/{pictureId}
+DELETE /api/albums/{albumId}/pictures/{pictureId}
 POST /api/auth/login
 POST /api/auth/register
+GET  /api/admin/users
+POST /api/admin/users
+PUT  /api/admin/users/{userId}/role
+DELETE /api/admin/users/{userId}
 POST /api/pictures/missing
 POST /api/pictures            (multipart upload)
 GET  /api/pictures            (paginated metadata list)
 GET  /api/pictures/{pictureId} (image file stream)
+PUT  /api/pictures/{pictureId}/albums (copy or move into an owned album)
+DELETE /api/pictures/{pictureId}
 ```
 
 All `/api/pictures` routes and `GET /api/albums` require
+`Authorization: Bearer <token>`. Album and picture routes are authenticated;
+admin routes additionally require the `ADMIN` role. `GET /api/albums` lists
+owned albums only. Album create, rename, delete, and picture membership routes
+are implemented, with ownership or the corresponding album permission checked
+for mutations. Permission models exist, but there are no endpoints to manage
+shares or list shared albums. The missing-hash request is JSON
 `Authorization: Bearer <token>`. The album list is owner-scoped; album tables
 and permission entities exist, but there are no album create/edit or sharing
 endpoints. The missing-hash request is JSON

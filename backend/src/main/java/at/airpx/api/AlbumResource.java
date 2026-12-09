@@ -1,6 +1,8 @@
 package at.airpx.api;
 
+import at.airpx.model.album.AlbumDTO;
 import at.airpx.model.album.AlbumRequest;
+import at.airpx.model.album.CreateAlbumRequest;
 import at.airpx.model.error.ErrorResponse;
 import at.airpx.workloads.album.AlbumNotFoundException;
 import at.airpx.workloads.album.AlbumService;
@@ -15,10 +17,12 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
+import jakarta.ws.rs.core.UriInfo;
 import java.net.URI;
 
 @Path("/api/albums")
@@ -33,16 +37,18 @@ public class AlbumResource {
 
     @GET
     public Response getAlbums(@Context SecurityContext security) {
-        return Response.ok(albumService.findAllAlbums(accountId(security))).build();
+        return Response.ok(albumService.findAlbums(accountId(security))).build();
     }
 
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
-    public Response create(@Valid @NotNull AlbumRequest request, @Context SecurityContext security) {
-        var album = albumService.create(accountId(security), request.name().trim());
-        return Response.created(URI.create("/api/albums/" + album.id()))
-                .entity(album)
-                .build();
+    public Response createAlbum(
+            @Valid @NotNull CreateAlbumRequest request,
+            @Context SecurityContext security,
+            @Context UriInfo uriInfo) {
+        return albumService.createAlbum(accountId(security), request.name())
+                .map(album -> created(album, uriInfo))
+                .orElseGet(() -> error(Response.Status.UNAUTHORIZED, "authenticated account not found"));
     }
 
     @PUT
@@ -53,8 +59,7 @@ public class AlbumResource {
             @Valid @NotNull AlbumRequest request,
             @Context SecurityContext security) {
         try {
-            return Response.ok(albumService.rename(
-                            accountId(security), albumId, request.name().trim()))
+            return Response.ok(albumService.rename(accountId(security), albumId, request.name().strip()))
                     .build();
         } catch (AlbumNotFoundException exception) {
             return error(Response.Status.NOT_FOUND, "album not found");
@@ -63,12 +68,16 @@ public class AlbumResource {
 
     @DELETE
     @Path("/{albumId}")
-    public Response delete(@PathParam("albumId") long albumId, @Context SecurityContext security) {
+    public Response deleteAlbum(
+            @PathParam("albumId") long albumId,
+            @QueryParam("moveToAlbumId") Long moveToAlbumId,
+            @Context SecurityContext security) {
         try {
-            albumService.delete(accountId(security), albumId);
-            return Response.noContent().build();
-        } catch (AlbumNotFoundException exception) {
-            return error(Response.Status.NOT_FOUND, "album not found");
+            return albumService.deleteAlbum(accountId(security), albumId, moveToAlbumId)
+                    ? Response.noContent().build()
+                    : error(Response.Status.NOT_FOUND, "album not found");
+        } catch (IllegalArgumentException exception) {
+            return error(Response.Status.BAD_REQUEST, exception.getMessage());
         }
     }
 
@@ -106,6 +115,13 @@ public class AlbumResource {
 
     private static long accountId(SecurityContext security) {
         return Long.parseLong(security.getUserPrincipal().getName());
+    }
+
+    private static Response created(AlbumDTO album, UriInfo uriInfo) {
+        URI location = uriInfo.getAbsolutePathBuilder()
+                .path(String.valueOf(album.id()))
+                .build();
+        return Response.created(location).entity(album).build();
     }
 
     private static Response error(Response.Status status, String message) {

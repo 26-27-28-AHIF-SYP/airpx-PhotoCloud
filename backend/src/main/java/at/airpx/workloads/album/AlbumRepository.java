@@ -9,9 +9,13 @@ public interface AlbumRepository {
 
     Optional<Album> findByIdAndOwner(long albumId, long ownerId);
 
-    Optional<Album> findById(long albumId);
+    List<Long> findPictureIdsByAlbumIdAndOwner(long albumId, long ownerId);
 
-    List<Album> findVisibleTo(long accountId);
+    boolean movePicturesAndDeleteOwned(long albumId, long targetAlbumId, long ownerId);
+
+    boolean deleteOwned(long albumId, long ownerId);
+
+    Optional<Album> findById(long albumId);
 
     boolean canRename(long albumId, long accountId);
 
@@ -21,7 +25,7 @@ public interface AlbumRepository {
 
     Optional<Picture> findPictureOwnedBy(long pictureId, long ownerId);
 
-    void delete(Album album);
+    boolean deleteById(long albumId);
 
     void persist(Album album);
 }

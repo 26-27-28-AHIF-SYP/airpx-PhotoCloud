@@ -30,6 +30,10 @@ public class Account {
     @Column(nullable = false, length = 512)
     private String passwordHash;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private AccountRole role = AccountRole.USER;
+
     @Column(nullable = false)
     private boolean twoFactorEnabled;
 
@@ -89,6 +93,14 @@ public class Account {
 
     public String getEmail() {
         return email;
+    }
+
+    public AccountRole getRole() {
+        return role;
+    }
+
+    public void setRole(AccountRole role) {
+        this.role = role;
     }
 
     public Long getId() {

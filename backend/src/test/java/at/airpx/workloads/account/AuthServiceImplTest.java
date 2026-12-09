@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,7 @@ class AuthServiceImplTest {
 
         assertEquals(1, accounts.persisted);
         assertEquals("hashed:bootstrap-password", accounts.byEmail.get(EMAIL).getPasswordHash());
+        assertEquals(AccountRole.ADMIN, accounts.byEmail.get(EMAIL).getRole());
     }
 
     @Test
@@ -33,6 +35,7 @@ class AuthServiceImplTest {
 
         assertEquals(0, accounts.persisted);
         assertEquals("other-user", accounts.byEmail.get(EMAIL).getUsername());
+        assertEquals(AccountRole.ADMIN, accounts.byEmail.get(EMAIL).getRole());
     }
 
     @Test
@@ -83,6 +86,7 @@ class AuthServiceImplTest {
                 Optional.of(USERNAME),
                 Optional.of(EMAIL),
                 Optional.of(PASSWORD),
+                AccountRole.ADMIN,
                 Duration.ofHours(8));
     }
 
@@ -90,6 +94,11 @@ class AuthServiceImplTest {
         private final Map<String, Account> byEmail = new HashMap<>();
         private final Map<String, Account> byUsername = new HashMap<>();
         private int persisted;
+
+        @Override
+        public List<Account> findAll() {
+            return List.copyOf(byEmail.values());
+        }
 
         @Override
         public Optional<Account> findByEmail(String email) {
@@ -104,6 +113,22 @@ class AuthServiceImplTest {
         @Override
         public Optional<Account> findById(long id) {
             return Optional.empty();
+        }
+
+        @Override
+        public long countByRole(AccountRole role) {
+            return byEmail.values().stream().filter(account -> account.getRole() == role).count();
+        }
+
+        @Override
+        public boolean hasRelatedData(long accountId) {
+            return false;
+        }
+
+        @Override
+        public void delete(Account account) {
+            byEmail.remove(account.getEmail(), account);
+            byUsername.remove(account.getUsername(), account);
         }
 
         @Override

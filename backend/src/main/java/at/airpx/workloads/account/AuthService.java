@@ -12,4 +12,8 @@ public interface AuthService {
     boolean isValidToken(String token);
 
     Optional<Long> authenticatedAccountId(String token);
+
+    Optional<AccountRole> authenticatedRole(String token);
+
+    void revokeSessionsForAccount(long accountId);
 }

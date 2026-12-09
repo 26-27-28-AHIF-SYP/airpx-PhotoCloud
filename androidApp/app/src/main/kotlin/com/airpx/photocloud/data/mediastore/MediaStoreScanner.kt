@@ -112,7 +112,8 @@ class MediaStoreScanner(
                         width = width,
                         height = height,
                         mediaType = mediaType,
-                        isFavorite = false
+                        isFavorite = false,
+                        mediaStoreUri = itemUri.toString()
                     )
                 )
             }
@@ -123,6 +124,7 @@ class MediaStoreScanner(
 
     fun scanPhotoItemsFromUris(uris: List<Uri>): List<PhotoItem> {
         return uris.mapNotNull { uri ->
+            val mediaStoreUri = canonicalMediaUri(uri)
             try {
                 var width = 0
                 var height = 0
@@ -168,7 +170,8 @@ class MediaStoreScanner(
                     width = width,
                     height = height,
                     mediaType = mediaType,
-                    isFavorite = false
+                    isFavorite = false,
+                    mediaStoreUri = mediaStoreUri
                 )
             } catch (e: Exception) {
                 PhotoItem(
@@ -181,9 +184,13 @@ class MediaStoreScanner(
                     width = 0,
                     height = 0,
                     mediaType = MediaType.PHOTO,
-                    isFavorite = false
+                    isFavorite = false,
+                    mediaStoreUri = mediaStoreUri
                 )
             }
         }
     }
+
+    private fun canonicalMediaUri(uri: Uri): String? =
+        runCatching { MediaStore.getMediaUri(context, uri)?.toString() }.getOrNull()
 }

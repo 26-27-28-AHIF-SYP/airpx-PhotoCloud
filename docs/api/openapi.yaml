@@ -157,11 +157,11 @@ paths:
         '404': { $ref: '#/components/responses/ErrorResponse' }
   /api/pictures:
     get:
-      operationId: listOwnedPictures
-      summary: List this user's uploaded photos
+      operationId: listAccessiblePictures
+      summary: List photos owned by or readable to the authenticated user
       responses:
         '200':
-          description: Photo metadata for the authenticated user.
+          description: Photo metadata for photos the authenticated user owns or can read through an album permission.
           content:
             application/json:
               schema:

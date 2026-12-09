@@ -9,9 +9,11 @@ public interface PictureRepository {
 
     Set<String> existingHashes(long accountId, List<String> hashes);
 
-    List<Picture> findByOwnerId(long ownerId, int offset, int limit);
+    List<Picture> findAccessibleTo(long accountId, int offset, int limit);
 
-    long countByOwnerId(long ownerId);
+    long countAccessibleTo(long accountId);
+
+    List<Picture> findByOwnerId(long ownerId, int offset, int limit);
 
     Optional<Picture> findById(long pictureId);
 

@@ -6,6 +6,7 @@ import { OverviewPage } from "./features/photos/OverviewPage.jsx";
 import { PhotoGallery } from "./features/photos/PhotoGallery.jsx";
 import { SharedAlbumsPage } from "./features/photos/SharedAlbumsPage.jsx";
 import { ApiLoginPage } from "./features/auth/ApiLoginPage.jsx";
+import { UtilityPage, pageTitles } from "./features/account/UtilityPage.jsx";
 import { FAVORITES_FILTER_VALUE } from "./features/photos/photoFilters.js";
 import { ApiError, createPhotoCloudApi } from "./services/photoCloudApi.js";
 import {
@@ -85,6 +86,13 @@ function App() {
   );
   const [apiError, setApiError] = useState("");
   const [apiReload, setApiReload] = useState(0);
+  const [utilityPage, setUtilityPage] = useState("");
+  const [mockLoggedOut, setMockLoggedOut] = useState(false);
+  const [profile, setProfile] = useState({
+    name: "Bastian M.",
+    email: "bastian@example.at",
+    username: "@bastian",
+  });
   const apiMode = Boolean(API_BASE_URL);
   const apiClient = useMemo(
     () =>
@@ -245,6 +253,7 @@ function App() {
   }, [apiClient, apiMode, apiReload, apiSession]);
 
   const showAllPhotos = (view = "overview") => {
+    setUtilityPage("");
     setSelectedAlbum(null);
     setSelectedPhoto(null);
     setAlbumFilter("");
@@ -254,6 +263,7 @@ function App() {
   };
 
   const openSharedAlbum = (albumId) => {
+    setUtilityPage("");
     setSelectedAlbum(albumId);
     setSelectedPhoto(null);
     setAlbumFilter("");
@@ -263,6 +273,7 @@ function App() {
   };
 
   const selectAlbum = (albumId) => {
+    setUtilityPage("");
     setSelectedAlbum(albumId);
     setSelectedPhoto(null);
     setAlbumFilter("");
@@ -510,11 +521,14 @@ function App() {
   };
 
   const handleUtilityAction = (label) => {
-    showNotice(
-      label === "Benachrichtigungen"
-        ? "Du bist auf dem neuesten Stand."
-        : `${label} ist in dieser Dashboard-Vorschau noch nicht verbunden.`,
-    );
+    if (pageTitles[label]) {
+      setUtilityPage(label);
+      setSelectedPhoto(null);
+      setSelectedAlbum(null);
+      return;
+    }
+
+    showNotice(`${label} ist in dieser Vorschau noch nicht verfügbar.`);
   };
 
   const pageTitle = selectedPhoto
@@ -544,9 +558,31 @@ function App() {
   const recentSharedPhotos = photos.filter((photo) => photo.shared).slice(0, 3);
   const loadApiPicture = apiMode ? apiClient.loadPicture : undefined;
 
+  const displayedPageTitle = utilityPage ? pageTitles[utilityPage] : pageTitle;
   let page;
   if (apiMode && !apiSession) {
     return <ApiLoginPage onLogin={handleApiLogin} />;
+  }
+  if (!apiMode && mockLoggedOut) {
+    return (
+      <main className="api-login-shell">
+        <section className="api-login-card">
+          <p className="detail-kicker">AIRPX PHOTOCLOUD</p>
+          <h1>Vorschau beendet</h1>
+          <p>Du bist aus der lokalen Mockup-Vorschau abgemeldet. Es wurde keine echte Serversitzung beendet.</p>
+          <button
+            className="detail-action-button"
+            onClick={() => {
+              setMockLoggedOut(false);
+              setUtilityPage("");
+            }}
+            type="button"
+          >
+            Zur Vorschau zurück
+          </button>
+        </section>
+      </main>
+    );
   }
 
   if (apiMode && apiStatus === "loading") {
@@ -568,6 +604,19 @@ function App() {
           Erneut versuchen
         </button>
       </section>
+    );
+  } else if (utilityPage) {
+    page = (
+      <UtilityPage
+        isAdmin={isAdmin}
+        onBack={() => setUtilityPage("")}
+        onSaveProfile={(updates) =>
+          setProfile((current) => ({ ...current, ...updates }))
+        }
+        onMockLogout={() => setMockLoggedOut(true)}
+        page={utilityPage}
+        profile={profile}
+      />
     );
   } else if (isAdmin) {
     page = (
@@ -662,7 +711,10 @@ function App() {
       isAdmin={isAdmin}
       notice={notice}
       onLogout={apiMode ? handleApiLogout : undefined}
-      onRoleChange={setIsAdmin}
+      onRoleChange={(nextIsAdmin) => {
+        setUtilityPage("");
+        setIsAdmin(nextIsAdmin);
+      }}
       onSearchChange={setSearch}
       onSelectAlbum={selectAlbum}
       onShowAllPhotos={showAllPhotos}
@@ -670,13 +722,17 @@ function App() {
       onUpload={() => uploadInput.current?.click()}
       onUploadSelected={handleUpload}
       onUtilityAction={handleUtilityAction}
-      pageTitle={pageTitle}
+      onAdminNavigate={() => setUtilityPage("")}
+      heading={utilityPage ? pageTitles[utilityPage] : undefined}
+      pageTitle={displayedPageTitle}
+      profileSubtitle={apiMode ? undefined : profile.username}
       profileLabel={apiMode ? "Angemeldet" : undefined}
-      profileName={apiMode ? "PhotoCloud" : undefined}
+      profileName={apiMode ? "PhotoCloud" : profile.name}
       search={search}
       selectedAlbum={selectedAlbum}
       showMockContent={!apiMode}
       showRoleSwitch={!apiMode}
+      showSearch={!utilityPage}
       showAlbums={!apiMode}
       showShared={!apiMode}
       uploadAccept={apiMode ? "image/jpeg,image/png,image/webp" : "image/*"}

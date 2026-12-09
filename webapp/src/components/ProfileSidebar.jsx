@@ -10,6 +10,8 @@ function ProfileSidebar({
   showNotifications = true,
   profileName = "Bastian M.",
   profileLabel,
+  profileSubtitle,
+  onAdminNavigate,
 }) {
   const [activeAdminSection, setActiveAdminSection] = useState("admin-overview");
 
@@ -32,17 +34,22 @@ function ProfileSidebar({
         </div>
         <div className="profile-info">
           <h2>{profileName}</h2>
-          <span>{profileLabel ?? (isAdmin ? "Administrator" : "@bastian")}</span>
+          <span>{profileLabel ?? profileSubtitle ?? (isAdmin ? "Administrator" : "@bastian")}</span>
         </div>
       </section>
 
       {!isAdmin && showNotifications && (
-        <section aria-label="Benachrichtigungen" className="notification-card">
-          <div className="notification-card-icon">
+        <button
+          aria-label="Benachrichtigungen öffnen"
+          className="notification-card notification-card-button"
+          onClick={() => onUtilityAction("Benachrichtigungen")}
+          type="button"
+        >
+          <span className="notification-card-icon">
             <Icon name="bell" size={18} />
             {latestNotification && <span />}
-          </div>
-          <div className="notification-card-copy">
+          </span>
+          <span className="notification-card-copy">
             <strong>Benachrichtigungen</strong>
             {latestNotification ? (
               <>
@@ -52,8 +59,8 @@ function ProfileSidebar({
             ) : (
               <span>Alles auf dem neuesten Stand.</span>
             )}
-          </div>
-        </section>
+          </span>
+        </button>
       )}
 
       {isAdmin ? (
@@ -81,7 +88,10 @@ function ProfileSidebar({
                   className={`utility-item ${activeAdminSection === sectionId ? "active" : ""}`}
                   href={`#${sectionId}`}
                   key={sectionId}
-                  onClick={() => setActiveAdminSection(sectionId)}
+                  onClick={() => {
+                    setActiveAdminSection(sectionId);
+                    onAdminNavigate?.();
+                  }}
                 >
                   <Icon name={icon} size={18} />
                   <span>{label}</span>

@@ -43,7 +43,11 @@ verfügbar und sind flüchtig: sie gehen beim Neuladen verloren.
 
 In der Mock-Vorschau zeigt die Übersicht zuletzt hinzugefügte Medien und neue
 Fotos aus geteilten Alben. Dabei wird jeweils das geteilte Album samt Absender angezeigt.
-Benachrichtigungen erscheinen beim Profil. „Teilen“ zeigt alle geteilten Alben;
+Die Profilaktionen öffnen Vorschauseiten für Benachrichtigungen, Profil,
+Speicher & Abo, Geräte & Sync, Einstellungen und Hilfe. Die
+Servereinstellungen sind ebenfalls als interaktive Vorschau erreichbar.
+Änderungen an diesen Vorschauseiten werden nicht dauerhaft gespeichert.
+„Teilen“ zeigt alle geteilten Alben;
 unter „Fotos“ ist die vollständige Galerie verfügbar. Favoriten sind über den
 Kategorie-Filter auswählbar. Verschachtelte Alben filtern die Galerie auf das
 ausgewählte Album. In Galerie und Übersicht lassen

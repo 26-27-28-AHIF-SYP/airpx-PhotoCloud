@@ -1,7 +1,19 @@
 package at.airpx;
 
 import static io.restassured.RestAssured.given;
-import static org.hamcrest.Matchers.*;
+import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
 
 import at.airpx.workloads.account.AccountRepository;
 import at.airpx.workloads.album.AlbumPermission;
@@ -11,11 +23,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.util.HexFormat;
-import java.util.UUID;
-import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 @TestProfile(BackendTestProfile.class)
@@ -214,8 +221,7 @@ class AlbumResourceTest {
                 .get("/api/albums")
                 .then()
                 .statusCode(200)
-                .body("id", hasItem((int) readableAlbum))
-                .body("id", not(hasItems((int) addAlbum, (int) renameAlbum, (int) deleteAlbum)));
+                .body("$", empty());
 
         given().auth()
                 .oauth2(collaborator.token())
@@ -224,6 +230,7 @@ class AlbumResourceTest {
                 .put("/api/albums/" + renameAlbum)
                 .then()
                 .statusCode(200);
+
         given().auth()
                 .oauth2(collaborator.token())
                 .contentType("application/json")
@@ -262,7 +269,6 @@ class AlbumResourceTest {
                 .post("/api/albums/%d/pictures/%d".formatted(readableAlbum, pictureId))
                 .then()
                 .statusCode(404);
-
         given().auth()
                 .oauth2(collaborator.token())
                 .delete("/api/albums/" + readableAlbum)

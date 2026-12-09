@@ -155,10 +155,10 @@ paths:
   /api/albums:
     get:
       operationId: listAlbums
-      summary: List albums owned by or readable to the authenticated user
+      summary: List albums owned by the authenticated user
       responses:
         '200':
-          description: Visible albums.
+          description: Albums owned by the authenticated account.
           content:
             application/json:
               schema:

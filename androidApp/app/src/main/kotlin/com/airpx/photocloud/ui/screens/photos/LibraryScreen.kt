@@ -90,7 +90,7 @@ fun LibraryScreen(
                 LibraryMediaFilter.PHOTOS -> userPickedPhotos.filter { it.mediaType == MediaType.PHOTO }
                 LibraryMediaFilter.VIDEOS -> userPickedPhotos.filter { it.mediaType == MediaType.VIDEO }
             }
-            val combined = (scanned + filteredUserPicked).distinctBy { it.contentUri }
+            val combined = (scanned + filteredUserPicked).distinctBy { it.libraryIdentity() }
             photos = when (sortOrder) {
                 LibrarySortOrder.CAPTURE_DATE -> combined.sortedByDescending { it.creationTimestamp }
                 LibrarySortOrder.DATE_ADDED -> combined.sortedByDescending { it.addedTimestamp }

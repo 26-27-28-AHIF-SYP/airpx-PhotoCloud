@@ -3,17 +3,19 @@ import { Icon } from "./Icon.jsx";
 
 function TopBar({
   isAdmin,
+  heading,
   pageTitle,
   search,
   onSearchChange,
   onRoleChange,
   showRoleSwitch = true,
+  showSearch = true,
 }) {
   return (
     <header className="topbar">
-      <h1>{isAdmin ? "Admin-Dashboard" : pageTitle}</h1>
+      <h1>{heading ?? (isAdmin ? "Admin-Dashboard" : pageTitle)}</h1>
       <div className="topbar-actions">
-        {!isAdmin && (
+        {!isAdmin && showSearch && (
           <label className="search-field">
             <Icon name="search" size={18} />
             <input

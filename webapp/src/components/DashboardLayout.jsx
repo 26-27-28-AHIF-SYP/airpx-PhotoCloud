@@ -5,6 +5,7 @@ import { TopBar } from "./TopBar.jsx";
 
 function DashboardLayout({
   isAdmin,
+  heading,
   pageTitle,
   search,
   onSearchChange,
@@ -16,6 +17,7 @@ function DashboardLayout({
   onShowAllPhotos,
   onSelectAlbum,
   onUtilityAction,
+  onAdminNavigate,
   onUpload,
   uploadInput,
   onUploadSelected,
@@ -23,10 +25,12 @@ function DashboardLayout({
   onLogout,
   showMockContent = true,
   showRoleSwitch = true,
+  showSearch = true,
   showAlbums = true,
   showShared = true,
   profileName,
   profileLabel,
+  profileSubtitle,
   notice,
   children,
 }) {
@@ -47,11 +51,13 @@ function DashboardLayout({
       <main className="main-panel" id="dashboard">
         <TopBar
           isAdmin={isAdmin}
+          heading={heading}
           onRoleChange={onRoleChange}
           onSearchChange={onSearchChange}
           pageTitle={pageTitle}
           search={search}
           showRoleSwitch={showRoleSwitch}
+          showSearch={showSearch}
         />
         <input
           accept={uploadAccept}
@@ -72,6 +78,8 @@ function DashboardLayout({
         showNotifications={showMockContent}
         profileName={profileName}
         profileLabel={profileLabel}
+        profileSubtitle={profileSubtitle}
+        onAdminNavigate={onAdminNavigate}
       />
       {notice && (
         <div aria-live="polite" className="toast" role="status">

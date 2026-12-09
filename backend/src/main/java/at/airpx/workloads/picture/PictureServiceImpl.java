@@ -190,8 +190,11 @@ public class PictureServiceImpl implements PictureService {
         } catch (NumberFormatException exception) {
             throw new IllegalArgumentException("invalid album", exception);
         }
-        return albums.findByIdAndOwner(parsedAlbumId, accountId)
-                .orElseThrow(() -> new IllegalArgumentException("album is not owned by this account"));
+        if (!albums.canAdd(parsedAlbumId, accountId)) {
+            throw new IllegalArgumentException("account cannot add pictures to this album");
+        }
+        return albums.findById(parsedAlbumId)
+                .orElseThrow(() -> new IllegalArgumentException("album not found"));
     }
 
     private static long sizeOf(Path file) {

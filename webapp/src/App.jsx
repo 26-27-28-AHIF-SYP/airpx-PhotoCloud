@@ -397,7 +397,7 @@ function App() {
       if (hash && !missing.has(hash)) { nextItems[index] = { ...nextItems[index], progress: 100, error: "Bereits vorhanden – übersprungen." }; setUploadItems([...nextItems]); continue; }
       nextItems[index] = { ...nextItems[index], error: "Upload läuft …" }; setUploadItems([...nextItems]);
       try {
-        await uploadPicture(file, (progress) => { nextItems[index] = { ...nextItems[index], progress }; setUploadItems([...nextItems]); }, hash);
+        await uploadPicture(file, (progress) => { nextItems[index] = { ...nextItems[index], progress }; setUploadItems([...nextItems]); }, hash, selectedAlbum);
         nextItems[index] = { ...nextItems[index], progress: 100, error: "Hochgeladen." };
       } catch (error) { nextItems[index] = { ...nextItems[index], error: error.message }; }
       setUploadItems([...nextItems]);

@@ -1,6 +1,7 @@
 package at.airpx.api;
 
 import at.airpx.model.error.ErrorResponse;
+import at.airpx.workloads.account.AccountRole;
 import at.airpx.workloads.account.AuthService;
 import jakarta.annotation.Priority;
 import jakarta.ws.rs.Priorities;
@@ -16,7 +17,7 @@ import java.util.Set;
 @Provider
 @Priority(Priorities.AUTHENTICATION)
 public class ApiAuthFilter implements ContainerRequestFilter {
-    private static final Set<String> PROTECTED_PATHS = Set.of("api/pictures", "api/tags");
+    private static final Set<String> PROTECTED_PATHS = Set.of("api/albums", "api/admin", "api/pictures", "api/tags");
 
     private final AuthService authService;
 
@@ -38,13 +39,22 @@ public class ApiAuthFilter implements ContainerRequestFilter {
             return;
         }
 
-        var accountId = authService.authenticatedAccountId(header.substring(7));
-        if (accountId.isEmpty()) {
+        String token = header.substring(7);
+        var accountId = authService.authenticatedAccountId(token);
+        var role = authService.authenticatedRole(token);
+        if (accountId.isEmpty() || role.isEmpty()) {
             request.abortWith(unauthorized());
             return;
         }
 
+        boolean adminPath = path.equals("api/admin") || path.startsWith("api/admin/");
+        if (adminPath && role.get() != AccountRole.ADMIN) {
+            request.abortWith(forbidden());
+            return;
+        }
+
         boolean secure = request.getSecurityContext().isSecure();
+        AccountRole authenticatedRole = role.get();
         request.setSecurityContext(new SecurityContext() {
             @Override
             public Principal getUserPrincipal() {
@@ -53,7 +63,7 @@ public class ApiAuthFilter implements ContainerRequestFilter {
 
             @Override
             public boolean isUserInRole(String role) {
-                return false;
+                return authenticatedRole.name().equals(role);
             }
 
             @Override
@@ -66,6 +76,13 @@ public class ApiAuthFilter implements ContainerRequestFilter {
                 return "Bearer";
             }
         });
+    }
+
+    private static Response forbidden() {
+        return Response.status(Response.Status.FORBIDDEN)
+                .entity(new ErrorResponse("administrator role required"))
+                .type(MediaType.APPLICATION_JSON)
+                .build();
     }
 
     private static Response unauthorized() {

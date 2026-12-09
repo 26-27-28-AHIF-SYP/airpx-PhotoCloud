@@ -23,6 +23,7 @@ public class AuthServiceImpl implements AuthService {
     private final Optional<String> bootstrapUsername;
     private final Optional<String> bootstrapEmail;
     private final Optional<String> bootstrapPassword;
+    private final AccountRole bootstrapRole;
     private final Duration tokenLifetime;
     private final ConcurrentHashMap<String, TokenSession> activeTokens = new ConcurrentHashMap<>();
 
@@ -32,12 +33,14 @@ public class AuthServiceImpl implements AuthService {
             @ConfigProperty(name = "auth.bootstrap.username") Optional<String> bootstrapUsername,
             @ConfigProperty(name = "auth.bootstrap.email") Optional<String> bootstrapEmail,
             @ConfigProperty(name = "auth.bootstrap.password") Optional<String> bootstrapPassword,
+            @ConfigProperty(name = "auth.bootstrap.role", defaultValue = "USER") AccountRole bootstrapRole,
             @ConfigProperty(name = "auth.token-lifetime", defaultValue = "PT8H") Duration tokenLifetime) {
         this.accountRepository = accountRepository;
         this.passwordHasher = passwordHasher;
         this.bootstrapUsername = bootstrapUsername;
         this.bootstrapEmail = bootstrapEmail;
         this.bootstrapPassword = bootstrapPassword;
+        this.bootstrapRole = bootstrapRole;
         this.tokenLifetime = tokenLifetime;
     }
 
@@ -52,11 +55,13 @@ public class AuthServiceImpl implements AuthService {
         }
 
         String normalizedEmail = normalizeEmail(bootstrapEmail.get());
-        if (accountRepository.findByEmail(normalizedEmail).isEmpty()) {
-            Account bootstrapAccount =
-                    new Account(bootstrapUsername.get(), normalizedEmail, passwordHasher.hash(bootstrapPassword.get()));
+        Account bootstrapAccount = accountRepository.findByEmail(normalizedEmail).orElse(null);
+        if (bootstrapAccount == null) {
+            bootstrapAccount = new Account(
+                    bootstrapUsername.get(), normalizedEmail, passwordHasher.hash(bootstrapPassword.get()));
             accountRepository.persist(bootstrapAccount);
         }
+        bootstrapAccount.setRole(bootstrapRole);
     }
 
     @Transactional
@@ -71,8 +76,15 @@ public class AuthServiceImpl implements AuthService {
         byte[] tokenBytes = new byte[32];
         RANDOM.nextBytes(tokenBytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
-        activeTokens.put(token, new TokenSession(account.get().getId(), expiresAt));
-        return Optional.of(new LoginResponse(token, "Bearer", expiresAt));
+        Account authenticatedAccount = account.get();
+        activeTokens.put(token, new TokenSession(authenticatedAccount.getId(), authenticatedAccount.getRole(), expiresAt));
+        return Optional.of(new LoginResponse(
+                token,
+                "Bearer",
+                expiresAt,
+                authenticatedAccount.getUsername(),
+                authenticatedAccount.getEmail(),
+                authenticatedAccount.getRole()));
     }
 
     @Override
@@ -82,20 +94,31 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public Optional<Long> authenticatedAccountId(String token) {
-        TokenSession session = activeTokens.get(token);
+        TokenSession session = activeSession(token);
         if (session == null) return Optional.empty();
-        if (session.expiresAt().isBefore(Instant.now())) {
-            activeTokens.remove(token);
-            return Optional.empty();
-        }
         return Optional.of(session.accountId());
+    }
+
+    @Override
+    public Optional<AccountRole> authenticatedRole(String token) {
+        TokenSession session = activeSession(token);
+        return session == null ? Optional.empty() : Optional.of(session.role());
+    }
+
+    private TokenSession activeSession(String token) {
+        TokenSession session = activeTokens.get(token);
+        if (session != null && session.expiresAt().isBefore(Instant.now())) {
+            activeTokens.remove(token);
+            return null;
+        }
+        return session;
     }
 
     private String normalizeEmail(String email) {
         return email.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
-    private record TokenSession(Long accountId, Instant expiresAt) {}
+    private record TokenSession(Long accountId, AccountRole role, Instant expiresAt) {}
 
     @Transactional
     @Override

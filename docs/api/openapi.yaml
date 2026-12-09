@@ -13,6 +13,56 @@ security:
   - bearerAuth: []
 
 paths:
+  /api/auth/login:
+    post:
+      operationId: loginWithEmail
+      summary: Log in and receive account identity and role
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+  /api/albums:
+    get:
+      operationId: listOwnedAlbums
+      summary: List albums owned by the authenticated account
+      responses:
+        '200':
+          description: Albums owned by the authenticated account.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Album'
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+  /api/admin/users:
+    get:
+      operationId: listAdminUsers
+      summary: List account records for administrators
+      description: Requires an authenticated account with the ADMIN role.
+      responses:
+        '200':
+          description: Real account records for this server.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminUser'
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
   /api/pictures/missing:
     post:
       operationId: findMissingPictureHashes
@@ -375,6 +425,9 @@ components:
         - accessToken
         - tokenType
         - expiresAt
+        - username
+        - email
+        - role
       properties:
         accessToken:
           type: string
@@ -385,6 +438,46 @@ components:
           type: string
           format: date-time
           description: ISO 8601/RFC 3339 expiration time.
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [USER, ADMIN]
+
+    Album:
+      type: object
+      required: [id, name, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    AdminUser:
+      type: object
+      required: [id, username, email, role, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [USER, ADMIN]
+        createdAt:
+          type: string
+          format: date-time
 
     ContentHash:
       type: string

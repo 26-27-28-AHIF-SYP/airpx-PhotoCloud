@@ -35,7 +35,8 @@ Do not commit `.env`. The default development API base URL is
 | `APP_PORT` | Host port for the API (the container always listens on 8080). |
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Database credentials used by the app. |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Credentials Postgres is created with. Must match the `DB_*` values. |
-| `AUTH_BOOTSTRAP_USERNAME`, `AUTH_BOOTSTRAP_EMAIL`, `AUTH_BOOTSTRAP_PASSWORD` | Account created at startup. Leave empty to skip. |
+| `AUTH_BOOTSTRAP_USERNAME`, `AUTH_BOOTSTRAP_EMAIL`, `AUTH_BOOTSTRAP_PASSWORD` | Bootstrap account created at startup. Leave empty to skip. |
+| `AUTH_BOOTSTRAP_ROLE` | Role assigned to the configured bootstrap account at startup: `USER` (default) or `ADMIN`. |
 | `AUTH_TOKEN_LIFETIME` | Token lifetime as an ISO-8601 duration (default `PT8H`). |
 | `PHOTO_STORAGE_DIRECTORY` | Photo directory in the container (default `/var/lib/photocloud/photos`, backed by the `photo_data` volume). |
 | `PHOTO_MAX_BODY_SIZE` | Maximum request size (default `100M`; raise it for videos). |
@@ -44,11 +45,13 @@ Do not commit `.env`. The default development API base URL is
 
 Generate passwords with `openssl rand -hex 24`.
 
-**Bootstrap user:** it is created at startup only. If a user already exists
-with the same username but a different email than `AUTH_BOOTSTRAP_EMAIL`, the
-insert fails with a duplicate-key error and the app does not start. After the
-first start, keep the three values identical to the existing account or empty
-them.
+**Bootstrap account:** if the configured email does not exist, the account is
+created. If it already exists, its password and username are left unchanged,
+but its role is set to `AUTH_BOOTSTRAP_ROLE` on startup. To promote the existing
+bootstrap account, set `AUTH_BOOTSTRAP_ROLE=ADMIN` in the untracked `.env` and
+recreate the app container. Setting it back to `USER` removes that account's
+admin role at the next startup. Keep the bootstrap email stable; do not use
+bootstrap credentials as ordinary production credentials.
 
 ## Hosting on a server (Tailscale)
 
@@ -133,10 +136,11 @@ the list page-size cap (default `100`).
 ## Endpoints
 
 - `GET /api` — health response.
-- `GET /api/albums` — list albums.
+- `GET /api/albums` — authenticated list of albums owned by the current account.
 - `POST /api/auth/login` — authenticate with email and password; returns a
-  bearer token.
-- `POST /api/auth/register` — register a account.
+  bearer token, account identity, and role.
+- `POST /api/auth/register` — register an account with the `USER` role.
+- `GET /api/admin/users` — list real accounts; requires an `ADMIN` bearer token.
 - `POST /api/pictures/missing` — authenticated batch check. JSON body:
   `{ "hashes": ["<sha256>"] }`; response contains `missingHashes`.
 - `POST /api/pictures` — authenticated multipart upload. Only `file` is

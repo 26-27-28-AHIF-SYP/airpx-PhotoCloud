@@ -2,8 +2,8 @@ package at.airpx.workloads.account;
 
 import at.airpx.model.admin.AdminUserDTO;
 import at.airpx.model.admin.CreateAdminUserRequest;
-import java.util.Optional;
 import java.util.List;
+import java.util.Optional;
 
 public interface AdminUserService {
     List<AdminUserDTO> findAllUsers();

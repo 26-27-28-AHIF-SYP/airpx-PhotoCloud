@@ -1,7 +1,7 @@
 package at.airpx.workloads.account;
 
-import java.util.Optional;
 import java.util.List;
+import java.util.Optional;
 
 public interface AccountRepository {
     List<Account> findAll();

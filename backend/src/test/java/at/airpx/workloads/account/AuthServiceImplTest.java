@@ -83,6 +83,7 @@ class AuthServiceImplTest {
                 Optional.of(USERNAME),
                 Optional.of(EMAIL),
                 Optional.of(PASSWORD),
+                AccountRole.USER,
                 Duration.ofHours(8));
     }
 
@@ -104,6 +105,27 @@ class AuthServiceImplTest {
         @Override
         public Optional<Account> findById(long id) {
             return Optional.empty();
+        }
+
+        @Override
+        public java.util.List<Account> findAll() {
+            return java.util.List.copyOf(byEmail.values());
+        }
+
+        @Override
+        public long countByRole(AccountRole role) {
+            return byEmail.values().stream().filter(account -> account.getRole() == role).count();
+        }
+
+        @Override
+        public boolean hasRelatedData(long accountId) {
+            return false;
+        }
+
+        @Override
+        public void delete(Account account) {
+            byEmail.remove(account.getEmail());
+            byUsername.remove(account.getUsername());
         }
 
         @Override

@@ -2291,6 +2291,8 @@ input:focus-visible {
   .upload-feedback { margin-right: 12px; margin-left: 12px; }
   .upload-feedback > div { grid-template-columns: minmax(0, 1fr) auto; }
   .upload-feedback progress { grid-column: 1 / -1; }
+}
+
 .app-shell.admin-mode {
   grid-template-columns: minmax(0, 1fr) 278px;
 }

@@ -26,6 +26,15 @@ export async function login(email, password) {
   return result;
 }
 
+export async function register(username, email, password) {
+  const response = await request("/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, email, password }),
+  });
+  return response.json();
+}
+
 export async function listPictures(page = 1) {
   const response = await request(`/pictures?page=${page}&size=100`);
   const pictures = await response.json();

@@ -1,9 +1,9 @@
 # AirPx PhotoCloud
 
-Responsive React/Vite client for signing in and viewing, uploading, and downloading
-the authenticated user's photos. Bearer tokens stay in memory and are discarded
-on logout, page refresh, or an API `401` response. The client does not persist or
-log private photo data.
+Responsive React/Vite client for registering, signing in, and viewing, uploading,
+and downloading the authenticated user's photos. Bearer tokens stay in memory and
+are discarded on logout, page refresh, or an API `401` response. The client does
+not persist or log private photo data.
 
 ## Local development
 
@@ -17,12 +17,13 @@ Vite proxies relative `/api` requests to `http://localhost:8080`. Set
 [`.env.example`](.env.example). Never include credentials in that URL. The
 Compose web container and API share a host through Nginx's `/api` proxy.
 
-The client uses the backend's `/api/pictures` API, including the authenticated
-`POST /api/pictures/missing` duplicate check for uploads. It fetches original
-files for the gallery because the backend does not provide a thumbnail
-endpoint. Albums are listed from the authenticated, owner-scoped `/api/albums`
-endpoint. Creating or editing albums and managing shares are not available in
-the current backend.
+Account registration calls `POST /api/auth/register`; after registration, the user
+can sign in via `POST /api/auth/login`. The client uses the backend's `/api/pictures`
+API, including the authenticated `POST /api/pictures/missing` duplicate check for
+uploads. It fetches original files for the gallery because the backend does not
+provide a thumbnail endpoint. Albums are listed from the authenticated, owner-scoped
+`/api/albums` endpoint. Creating or editing albums and managing shares are not
+available in the current backend.
 
 For a direct cross-origin API deployment, configure `CORS_ORIGINS` in
 `backend/.env` with the exact trusted browser origins. Local development only

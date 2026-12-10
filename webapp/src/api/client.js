@@ -48,7 +48,7 @@ export async function findMissingHashes(hashes) {
   return response.json().then((result) => result.missingHashes || []);
 }
 
-export async function uploadPicture(file, onProgress, sha256) {
+export async function uploadPicture(file, onProgress, sha256, albumId) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `${API_BASE_URL}/pictures`);
@@ -65,6 +65,7 @@ else { let message = ""; try { message = JSON.parse(xhr.responseText || "{}").me
     form.append("filename", file.name);
     form.append("size", String(file.size));
     if (sha256) form.append("sha256", sha256);
+    if (albumId) form.append("albumId", albumId);
     if (file.type) form.append("mimeType", file.type);
     xhr.send(form);
   });

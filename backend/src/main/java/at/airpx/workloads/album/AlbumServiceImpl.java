@@ -2,12 +2,12 @@ package at.airpx.workloads.album;
 
 import at.airpx.model.album.AlbumDTO;
 import at.airpx.workloads.account.AccountRepository;
+import at.airpx.workloads.picture.PictureService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-import java.time.LocalDateTime;
-import at.airpx.workloads.picture.PictureService;
 
 @ApplicationScoped
 public class AlbumServiceImpl implements AlbumService {
@@ -97,7 +97,8 @@ public class AlbumServiceImpl implements AlbumService {
     public boolean deleteAlbum(long ownerId, long albumId, Long moveToAlbumId) {
         if (albumRepository.findByIdAndOwner(albumId, ownerId).isEmpty()) return false;
         if (moveToAlbumId != null) {
-            if (moveToAlbumId == albumId || albumRepository.findByIdAndOwner(moveToAlbumId, ownerId).isEmpty()) {
+            if (moveToAlbumId == albumId
+                    || albumRepository.findByIdAndOwner(moveToAlbumId, ownerId).isEmpty()) {
                 throw new IllegalArgumentException("move target must be another album owned by this account");
             }
             return albumRepository.movePicturesAndDeleteOwned(albumId, moveToAlbumId, ownerId);

@@ -380,7 +380,8 @@ class PictureResourceTest {
                 """.formatted(target.getId()))
                 .put("/api/pictures/" + pictureId + "/albums");
         copied.then().statusCode(200);
-        assertThat(copied.jsonPath().getList("albumIds", Long.class), containsInAnyOrder(source.getId(), target.getId()));
+        assertThat(
+                copied.jsonPath().getList("albumIds", Long.class), containsInAnyOrder(source.getId(), target.getId()));
 
         Response moved = given().auth()
                 .oauth2(owner.token())
@@ -424,8 +425,8 @@ class PictureResourceTest {
         String ownerToken = token("test@example.com", "correct horse battery staple");
         long pictureId = upload(ownerToken, randomPng());
         TestUser other = registerUser();
-        Album foreignAlbum = createAlbum(
-                accountRepository.findByEmail(other.email()).orElseThrow(), "foreign album");
+        Album foreignAlbum =
+                createAlbum(accountRepository.findByEmail(other.email()).orElseThrow(), "foreign album");
 
         given().auth()
                 .oauth2(ownerToken)
@@ -581,7 +582,11 @@ class PictureResourceTest {
                 .statusCode(204);
 
         assertThat(Files.exists(storedFile), is(false));
-        given().auth().oauth2(ownerToken).get("/api/pictures/" + pictureId).then().statusCode(404);
+        given().auth()
+                .oauth2(ownerToken)
+                .get("/api/pictures/" + pictureId)
+                .then()
+                .statusCode(404);
     }
 
     @Test
@@ -595,7 +600,11 @@ class PictureResourceTest {
                 .delete("/api/pictures/" + pictureId)
                 .then()
                 .statusCode(404);
-        given().auth().oauth2(ownerToken).get("/api/pictures/" + pictureId).then().statusCode(200);
+        given().auth()
+                .oauth2(ownerToken)
+                .get("/api/pictures/" + pictureId)
+                .then()
+                .statusCode(200);
     }
 
     @Test

@@ -2,8 +2,8 @@ package at.airpx.workloads.account;
 
 import at.airpx.model.admin.AdminUserDTO;
 import at.airpx.model.admin.CreateAdminUserRequest;
-import jakarta.transaction.Transactional;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.transaction.Transactional;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -72,12 +72,12 @@ public class AdminUserServiceImpl implements AdminUserService {
         if (account.getId() == currentAdminId) {
             throw new AdminUserConflictException("the signed-in administrator cannot delete their own account");
         }
-        if (account.getRole() == AccountRole.ADMIN
-                && accountRepository.countByRole(AccountRole.ADMIN) <= 1) {
+        if (account.getRole() == AccountRole.ADMIN && accountRepository.countByRole(AccountRole.ADMIN) <= 1) {
             throw new AdminUserConflictException("the last administrator cannot be deleted");
         }
         if (accountRepository.hasRelatedData(userId)) {
-            throw new AdminUserConflictException("account cannot be deleted while it has photos, albums, or related data");
+            throw new AdminUserConflictException(
+                    "account cannot be deleted while it has photos, albums, or related data");
         }
         accountRepository.delete(account);
         authService.revokeSessionsForAccount(userId);
@@ -86,10 +86,6 @@ public class AdminUserServiceImpl implements AdminUserService {
 
     private static AdminUserDTO toDTO(Account account) {
         return new AdminUserDTO(
-                account.getId(),
-                account.getUsername(),
-                account.getEmail(),
-                account.getRole(),
-                account.getCreatedAt());
+                account.getId(), account.getUsername(), account.getEmail(), account.getRole(), account.getCreatedAt());
     }
 }

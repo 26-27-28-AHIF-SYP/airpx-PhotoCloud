@@ -16,8 +16,8 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
 import jakarta.ws.rs.core.UriInfo;
@@ -40,11 +40,12 @@ public class AdminResource {
 
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
-    public Response createUser(
-            @Valid @NotNull CreateAdminUserRequest request,
-            @Context UriInfo uriInfo) {
-        return adminUserService.createUser(request)
-                .map(user -> Response.created(userUri(uriInfo, user.id())).entity(user).build())
+    public Response createUser(@Valid @NotNull CreateAdminUserRequest request, @Context UriInfo uriInfo) {
+        return adminUserService
+                .createUser(request)
+                .map(user -> Response.created(userUri(uriInfo, user.id()))
+                        .entity(user)
+                        .build())
                 .orElseGet(() -> error(Response.Status.CONFLICT, "username or email already exists"));
     }
 

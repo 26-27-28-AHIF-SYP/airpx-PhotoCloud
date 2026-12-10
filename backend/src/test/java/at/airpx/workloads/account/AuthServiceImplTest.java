@@ -114,7 +114,9 @@ class AuthServiceImplTest {
 
         @Override
         public long countByRole(AccountRole role) {
-            return byEmail.values().stream().filter(account -> account.getRole() == role).count();
+            return byEmail.values().stream()
+                    .filter(account -> account.getRole() == role)
+                    .count();
         }
 
         @Override

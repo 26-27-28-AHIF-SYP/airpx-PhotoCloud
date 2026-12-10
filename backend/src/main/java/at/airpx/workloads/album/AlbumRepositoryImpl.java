@@ -110,7 +110,8 @@ public class AlbumRepositoryImpl implements AlbumRepository {
         Album target = findByIdAndOwner(targetAlbumId, ownerId).orElse(null);
         if (source == null || target == null || source.getId().equals(target.getId())) return false;
 
-        entityManager.createNativeQuery("""
+        entityManager
+                .createNativeQuery("""
                         INSERT INTO album_pictures (album_id, picture_id)
                         SELECT :targetAlbumId, picture_id
                         FROM album_pictures

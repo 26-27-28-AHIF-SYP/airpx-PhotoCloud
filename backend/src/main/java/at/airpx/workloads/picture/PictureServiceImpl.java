@@ -1,7 +1,7 @@
 package at.airpx.workloads.picture;
 
-import at.airpx.model.picture.PictureDTO;
 import at.airpx.model.picture.PictureAlbumOperation;
+import at.airpx.model.picture.PictureDTO;
 import at.airpx.workloads.account.AccountRepository;
 import at.airpx.workloads.album.Album;
 import at.airpx.workloads.album.AlbumRepository;

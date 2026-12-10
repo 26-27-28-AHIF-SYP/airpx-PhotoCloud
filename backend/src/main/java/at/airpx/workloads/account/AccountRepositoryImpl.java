@@ -17,7 +17,9 @@ public class AccountRepositoryImpl implements AccountRepository {
 
     @Override
     public List<Account> findAll() {
-        return entityManager.createQuery("select u from Account u order by u.id", Account.class).getResultList();
+        return entityManager
+                .createQuery("select u from Account u order by u.id", Account.class)
+                .getResultList();
     }
 
     @Override

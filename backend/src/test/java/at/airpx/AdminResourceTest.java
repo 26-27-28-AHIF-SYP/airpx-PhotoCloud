@@ -95,7 +95,8 @@ class AdminResourceTest {
     void adminCanListRealAccounts() {
         String token = adminToken();
 
-        given().auth().oauth2(token)
+        given().auth()
+                .oauth2(token)
                 .when()
                 .get("/api/admin/users")
                 .then()
@@ -140,7 +141,11 @@ class AdminResourceTest {
                 .body("role", equalTo("USER"));
         given().auth().oauth2(promotedToken).get("/api/albums").then().statusCode(401);
 
-        given().auth().oauth2(adminToken).delete("/api/admin/users/" + userId).then().statusCode(204);
+        given().auth()
+                .oauth2(adminToken)
+                .delete("/api/admin/users/" + userId)
+                .then()
+                .statusCode(204);
     }
 
     @Test
@@ -164,7 +169,8 @@ class AdminResourceTest {
                 .then()
                 .statusCode(201);
 
-        given().auth().oauth2(adminToken)
+        given().auth()
+                .oauth2(adminToken)
                 .delete("/api/admin/users/" + userId)
                 .then()
                 .statusCode(409)
@@ -183,7 +189,8 @@ class AdminResourceTest {
                 .jsonPath()
                 .getLong("find { it.email == 'test@example.com' }.id");
 
-        given().auth().oauth2(adminToken)
+        given().auth()
+                .oauth2(adminToken)
                 .delete("/api/admin/users/" + adminId)
                 .then()
                 .statusCode(409);

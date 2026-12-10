@@ -59,7 +59,8 @@ public class AuthServiceImpl implements AuthService {
 
         String normalizedEmail = normalizeEmail(bootstrapEmail.get());
         String username = bootstrapUsername.get().trim();
-        Account bootstrapAccount = accountRepository.findByEmail(normalizedEmail).orElse(null);
+        Account bootstrapAccount =
+                accountRepository.findByEmail(normalizedEmail).orElse(null);
         if (bootstrapAccount != null) {
             bootstrapAccount.setRole(bootstrapRole);
             return;
@@ -69,7 +70,8 @@ public class AuthServiceImpl implements AuthService {
             return;
         }
 
-        Account newBootstrapAccount = new Account(username, normalizedEmail, passwordHasher.hash(bootstrapPassword.get()));
+        Account newBootstrapAccount =
+                new Account(username, normalizedEmail, passwordHasher.hash(bootstrapPassword.get()));
         newBootstrapAccount.setRole(bootstrapRole);
         accountRepository.persist(newBootstrapAccount);
     }
@@ -87,7 +89,8 @@ public class AuthServiceImpl implements AuthService {
         RANDOM.nextBytes(tokenBytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
         Account authenticatedAccount = account.get();
-        activeTokens.put(token, new TokenSession(authenticatedAccount.getId(), authenticatedAccount.getRole(), expiresAt));
+        activeTokens.put(
+                token, new TokenSession(authenticatedAccount.getId(), authenticatedAccount.getRole(), expiresAt));
         return Optional.of(new LoginResponse(
                 token,
                 "Bearer",

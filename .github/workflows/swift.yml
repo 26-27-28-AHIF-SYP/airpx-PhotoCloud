@@ -1,0 +1,22 @@
+name: iOS app
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build iOS app
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install xtool
+        run: brew install xtool-org/tap/xtool
+      - name: Verify iOS SDK
+        run: xcrun -sdk iphoneos -show-sdk-path
+      - name: Build iOS app
+        working-directory: iosApp/airpix
+        run: xtool dev build

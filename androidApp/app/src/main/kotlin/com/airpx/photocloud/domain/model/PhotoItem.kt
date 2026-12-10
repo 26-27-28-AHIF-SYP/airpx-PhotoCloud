@@ -22,5 +22,8 @@ data class PhotoItem(
     val width: Int,
     val height: Int,
     val mediaType: MediaType,
-    val isFavorite: Boolean
-)
+    val isFavorite: Boolean,
+    val mediaStoreUri: String? = null
+) {
+    fun libraryIdentity(): String = mediaStoreUri ?: contentUri
+}

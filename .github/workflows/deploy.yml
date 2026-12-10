@@ -1,0 +1,27 @@
+name: Deploy to home server
+
+on:
+  push:
+    branches: [production-testing]
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    timeout-minutes: 30
+    steps:
+      - name: Pull and deploy
+        run: |
+          set -euo pipefail
+          cd /home/felix/airpx-PhotoCloud
+          git fetch --prune origin production-testing
+          git checkout --detach "$GITHUB_SHA"
+          cd backend
+          docker compose up -d --build --wait
+          docker compose ps

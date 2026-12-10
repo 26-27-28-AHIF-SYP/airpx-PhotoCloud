@@ -36,6 +36,33 @@ public class PictureRepositoryImpl implements PictureRepository {
     }
 
     @Override
+    public List<Picture> findAccessibleTo(long accountId, int offset, int limit) {
+        return em.createQuery(
+                        "select distinct p from Picture p "
+                                + "left join p.albums album left join album.permissions permission "
+                                + "where p.owner.id = :account "
+                                + "or (permission.account.id = :account and permission.canRead = true) "
+                                + "order by p.capturedAt desc nulls last, p.id",
+                        Picture.class)
+                .setParameter("account", accountId)
+                .setFirstResult(offset)
+                .setMaxResults(limit)
+                .getResultList();
+    }
+
+    @Override
+    public long countAccessibleTo(long accountId) {
+        return em.createQuery(
+                        "select count(distinct p) from Picture p "
+                                + "left join p.albums album left join album.permissions permission "
+                                + "where p.owner.id = :account "
+                                + "or (permission.account.id = :account and permission.canRead = true)",
+                        Long.class)
+                .setParameter("account", accountId)
+                .getSingleResult();
+    }
+
+    @Override
     public List<Picture> findByOwnerId(long ownerId, int offset, int limit) {
         return em.createQuery(
                         "select p from Picture p where p.owner.id = :owner "
@@ -45,13 +72,6 @@ public class PictureRepositoryImpl implements PictureRepository {
                 .setFirstResult(offset)
                 .setMaxResults(limit)
                 .getResultList();
-    }
-
-    @Override
-    public long countByOwnerId(long ownerId) {
-        return em.createQuery("select count(p) from Picture p where p.owner.id = :owner", Long.class)
-                .setParameter("owner", ownerId)
-                .getSingleResult();
     }
 
     @Override

@@ -155,7 +155,7 @@ fun AirPxAppShell() {
             SelectedPhotoUris.add(context, uris)
             val scanner = MediaStoreScanner(context)
             val newlyPicked = scanner.scanPhotoItemsFromUris(uris)
-            userPickedPhotos = (userPickedPhotos + newlyPicked).distinctBy { it.contentUri }
+            userPickedPhotos = (userPickedPhotos + newlyPicked).distinctBy { it.libraryIdentity() }
         }
     }
 
@@ -294,7 +294,7 @@ fun AirPxAppShell() {
                     onPhotoClick = { photoId ->
                         val scanner = MediaStoreScanner(context)
                         val scanned = scanner.scanPhotos()
-                        loadedPhotos = (scanned + userPickedPhotos).distinctBy { it.contentUri }
+                        loadedPhotos = (scanned + userPickedPhotos).distinctBy { it.libraryIdentity() }
                         selectedPhotoId = photoId
                     },
                     modifier = modifier
@@ -328,7 +328,7 @@ fun AirPxAppShell() {
                     onPhotoClick = { photoId ->
                         val scanner = MediaStoreScanner(context)
                         val scanned = scanner.scanPhotos()
-                        loadedPhotos = (scanned + userPickedPhotos).distinctBy { it.contentUri }
+                        loadedPhotos = (scanned + userPickedPhotos).distinctBy { it.libraryIdentity() }
                         selectedPhotoId = photoId
                     },
                     modifier = modifier

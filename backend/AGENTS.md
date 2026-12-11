@@ -322,9 +322,7 @@ unexpected failures into successful responses.
   entity change.
 - Do not use `drop-and-create` as a production migration strategy.
 
-The current account table is named `app_user` because `account` can conflict with
-database-reserved identifiers. Preserve this explicit table name unless a
-migration is planned.
+The current account table is named `account`. Preserve this explicit table name unless a migration is planned.
 
 ## Testing conventions
 

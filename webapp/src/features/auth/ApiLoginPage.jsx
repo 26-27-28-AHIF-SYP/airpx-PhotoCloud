@@ -21,7 +21,7 @@ function ApiLoginPage({ onLogin, onRegister }) {
           setError("Die Passwörter stimmen nicht überein.");
           return;
         }
-        await onRegister(username.trim(), email.trim(), password);
+        await onRegister(username.trim(), email.trim().toLowerCase(), password);
         setMessage("Konto erstellt. Du kannst dich jetzt anmelden.");
         setIsRegistering(false);
         setUsername("");

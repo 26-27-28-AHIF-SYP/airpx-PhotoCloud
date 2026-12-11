@@ -265,7 +265,7 @@ Authentication handling must:
   cookies unless a later API decision explicitly defines that behavior;
 - never log access tokens, passwords, password hashes, or complete
   `Authorization` headers;
-- avoid revealing whether a account account exists through login error messages;
+- avoid revealing whether an account exists through login error messages;
 - keep token lifetime and token-storage behavior configurable and documented.
 
 When introducing a new authentication implementation, first check whether the

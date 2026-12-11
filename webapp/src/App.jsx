@@ -287,7 +287,9 @@ function App() {
     try {
       const session = await login(loginEmail, loginPassword);
       setUserRole(session.role);
-      setIsAdmin(false);
+      const isAdministrator = session.role === "ADMIN";
+      setIsAdmin(isAdministrator);
+      if (isAdministrator) void refreshAdminUsers();
       setIsAuthenticated(true);
       setLoginPassword("");
       try {

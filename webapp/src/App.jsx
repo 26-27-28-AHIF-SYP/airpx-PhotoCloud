@@ -2,372 +2,458 @@ import HomePage from "./home/HomePage.jsx";
 import RegisterPage from "./home/RegisterPage.jsx";
 import GettingStartedPage from "./home/GettingStartedPage.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { clearAccessToken, changeAdminUserRole, createAdminUser, deleteAdminUser, downloadPicture, findMissingHashes, listAdminUsers, listAlbums, listPictures, loadPicture, login, register, setUnauthorizedHandler, uploadPicture } from "./api/client.js";
+import { DashboardLayout } from "./components/DashboardLayout.jsx";
+import { AlbumManagementDialog } from "./components/AlbumManagementDialog.jsx";
+import { PhotoDetail } from "./components/PhotoDetail.jsx";
 import { AdminDashboard } from "./features/admin/AdminDashboard.jsx";
+import { OverviewPage } from "./features/photos/OverviewPage.jsx";
+import { PhotoGallery } from "./features/photos/PhotoGallery.jsx";
+import { SharedAlbumsPage } from "./features/photos/SharedAlbumsPage.jsx";
+import { ApiLoginPage } from "./features/auth/ApiLoginPage.jsx";
+import { UtilityPage, pageTitles } from "./features/account/UtilityPage.jsx";
+import { ApiError, createPhotoCloudApi } from "./services/photoCloudApi.js";
+import { getAlbumName, NO_ALBUM_TARGET } from "./utils/albumUtils.js";
 
-const iconPaths = {
-  home: "M3 10.5 12 3l9 7.5M5.5 9v11h13V9M9 20v-6h6v6",
-  photos:
-    "M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5zM4 16l5-5 4 4 2-2 5 5M15.5 8.5h.01",
-  albums:
-    "M3 7.5h7l2 2H21v9.25A1.25 1.25 0 0 1 19.75 20H4.25A1.25 1.25 0 0 1 3 18.75zM3 7.5V5.25A1.25 1.25 0 0 1 4.25 4h4.5l2 2H19",
-  shared:
-    "M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M20 8v6M23 11h-6",
-  heart:
-    "M20.8 8.6c0 5.3-8.8 10.4-8.8 10.4S3.2 13.9 3.2 8.6A4.6 4.6 0 0 1 12 6.4a4.6 4.6 0 0 1 8.8 2.2Z",
-  search: "m20 20-4.5-4.5M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z",
-  upload:
-    "M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4",
-  plus: "M12 5v14M5 12h14",
-  chevron: "m9 18 6-6-6-6",
-  settings:
-    "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7ZM12 3v2M12 19v2M3 12h2M19 12h2M5.64 5.64l1.42 1.42M16.94 16.94l1.42 1.42M18.36 5.64l-1.42 1.42M7.06 16.94l-1.42 1.42",
-  storage: "M4 5h16v14H4zM4 9h16M8 15h.01M12 15h.01",
-  devices: "M7 3h10v18H7zM10 6h4M11 18h2M3 7v10M21 7v10",
-  help: "M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z",
-  logout:
-    "M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6",
-  bell:
-    "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4",
-  more: "M5 12h.01M12 12h.01M19 12h.01",
-  edit: "m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z",
-  download: "M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3",
-};
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.trim() ?? "";
+const API_SESSION_KEY = "airpx-photo-cloud-session";
 
-function Icon({ name, size = 20, className = "" }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className={className}
-      fill="none"
-      height={size}
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="1.7"
-      viewBox="0 0 24 24"
-      width={size}
-    >
-      <path d={iconPaths[name]} />
-    </svg>
-  );
+function readApiSession() {
+  if (!API_BASE_URL || typeof window === "undefined") return null;
+
+  const storedSession = window.sessionStorage.getItem(API_SESSION_KEY);
+  if (!storedSession) return null;
+
+  let session;
+  try {
+    session = JSON.parse(storedSession);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    window.sessionStorage.removeItem(API_SESSION_KEY);
+    return null;
+  }
+
+  const expiry = Date.parse(session?.expiresAt);
+  if (
+    !session ||
+    typeof session !== "object" ||
+    typeof session.accessToken !== "string" ||
+    !session.accessToken ||
+    typeof session.username !== "string" ||
+    typeof session.email !== "string" ||
+    !["USER", "ADMIN"].includes(session.role) ||
+    !Number.isFinite(expiry) ||
+    expiry <= Date.now()
+  ) {
+    window.sessionStorage.removeItem(API_SESSION_KEY);
+    return null;
+  }
+
+  return session;
 }
 
-function toGalleryPhoto(picture) {
-  const capturedAt = picture.capturedAt ? new Date(picture.capturedAt) : null;
+function mapApiPicture(picture) {
+  const filename = picture.filename || `Foto ${picture.id}`;
+  const extensionIndex = filename.lastIndexOf(".");
   return {
     id: picture.id,
-    filename: picture.filename,
-    title: (picture.filename || `Foto ${picture.id}`).replace(/\.[^.]+$/, ""),
-    date: capturedAt && !Number.isNaN(capturedAt.valueOf())
-      ? capturedAt.toLocaleDateString("de-AT")
-      : "Datum unbekannt",
-    albumId: null,
+    title: extensionIndex > 0 ? filename.slice(0, extensionIndex) : filename,
+    filename,
+    capturedAt: picture.capturedAt,
+    sizeBytes: picture.size,
+    mimeType: picture.mimeType,
+    sha256: picture.sha256,
+    tags: [],
+    albumIds: Array.isArray(picture.albumIds) ? picture.albumIds.map(String) : null,
+    date: picture.capturedAt
+      ? new Date(picture.capturedAt).toLocaleDateString("de-AT")
+      : "Kein Aufnahmedatum",
     image: null,
-    original: picture,
     favorite: false,
-    shared: false,
   };
 }
 
-const utilityActions = [
-  { label: "Fotos hinzufügen", icon: "upload", upload: true },
-  { label: "Speicher & Abo", icon: "storage" },
-  { label: "Geräte & Sync", icon: "devices" },
-  { label: "Einstellungen", icon: "settings" },
-  { label: "Hilfe & Support", icon: "help" },
-];
-
-function getAlbumName(albumId, albums) {
-  for (const album of albums) {
-    if (album.id === albumId) return album.name;
-    const childName = getAlbumName(albumId, album.children);
-    if (childName) return childName;
-  }
-  return "";
+function mapApiAlbum(album) {
+  return {
+    id: String(album.id),
+    name: album.name,
+    depth: 0,
+    children: Array.isArray(album.children) ? album.children.map(mapApiAlbum) : [],
+  };
 }
 
-function AlbumTree({ albums, depth = 0, onSelect, selectedAlbum }) {
-  return albums.map((album) => {
-    const hasChildren = album.children.length > 0;
-    return (
-      <div className="album-tree-branch" key={album.id}>
-        <button
-          aria-current={selectedAlbum === album.id ? "page" : undefined}
-          className={`album-tree-item ${selectedAlbum === album.id ? "selected" : ""}`}
-          onClick={() => onSelect(album.id)}
-          style={{ "--tree-depth": depth }}
-          type="button"
-        >
-          <Icon className="tree-folder" name="albums" size={16} />
-          <span>{album.name}</span>
-        </button>
-        {hasChildren && (
-          <div className="album-tree-children">
-            <AlbumTree
-              albums={album.children}
-              depth={depth + 1}
-              onSelect={onSelect}
-              selectedAlbum={selectedAlbum}
-            />
-          </div>
-        )}
-      </div>
-    );
-  });
-}
-
-function PhotoImage({ photo, className, alt = photo.title }) {
-  const [src, setSrc] = useState("");
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let active = true;
-    let objectUrl;
-    let observer;
-    const load = () => {
-      observer?.disconnect();
-      loadPicture(photo.original).then((url) => {
-        objectUrl = url;
-        if (active) setSrc(url);
-        else URL.revokeObjectURL(url);
-      }).catch(() => { if (active) setFailed(true); });
-    };
-    if (typeof IntersectionObserver === "undefined") load();
-    else {
-      observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) load(); });
-      if (imageRef.current) observer.observe(imageRef.current);
-    }
-    return () => { active = false; observer?.disconnect(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [photo.id]);
-  const imageRef = useRef(null);
-  return src ? <img alt={alt} className={className} loading="lazy" src={src} /> : <div aria-label={failed ? `${photo.title} konnte nicht geladen werden` : `${photo.title} wird geladen`} className={`${className} photo-image-placeholder`} ref={imageRef} role="img" />;
-}
-
-function PhotoCard({ photo, onFavorite, onDownload, onOpen }) {
-  return (
-    <article className="photo-card">
-      <div className="photo-image-wrap">
-        <button className="photo-open" onClick={() => onOpen(photo)} type="button" aria-label={`${photo.title} öffnen`}>
-          <PhotoImage className="photo-image" photo={photo} />
-        </button>
-        <button
-          aria-label={
-            photo.favorite
-              ? `${photo.title} aus Favoriten entfernen`
-              : `${photo.title} zu Favoriten hinzufügen`
-          }
-          className={`photo-favorite ${photo.favorite ? "is-favorite" : ""}`}
-          onClick={() => onFavorite(photo.id)}
-          type="button"
-        >
-          <Icon name="heart" size={18} />
-        </button>
-        <button aria-label={`${photo.title} herunterladen`} className="photo-download" onClick={() => onDownload(photo)} type="button"><Icon name="download" size={17} /></button>
-      </div>
-      <div className="photo-card-caption"><strong>{photo.title}</strong><span>{photo.date}</span></div>
-    </article>
-  );
-}
-
-function OverviewPhoto({ photo, onOpen, context }) {
-  return (
-    <button className="overview-photo" onClick={onOpen} type="button">
-      <PhotoImage alt="" className="overview-photo-image" photo={photo} />
-      <span className="overview-photo-info">
-        <strong>{photo.title}</strong>
-        {context ? (
-          <>
-            <span>{context}</span>
-            <span>{photo.date}</span>
-          </>
-        ) : (
-          <span>{photo.date}</span>
-        )}
-      </span>
-    </button>
-  );
+function flattenAlbums(albums, depth = 0) {
+  return albums.flatMap((album) => [
+    { ...album, depth },
+    ...flattenAlbums(album.children, depth + 1),
+  ]);
 }
 
 function App() {
+  const [apiSession, setApiSession] = useState(readApiSession);
+  const [apiStatus, setApiStatus] = useState(apiSession ? "loading" : "ready");
+  const [apiError, setApiError] = useState("");
+  const [apiReload, setApiReload] = useState(0);
   const [photos, setPhotos] = useState([]);
   const [albums, setAlbums] = useState([]);
-  const [photoTotal, setPhotoTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [userRole, setUserRole] = useState(null);
   const [adminUsers, setAdminUsers] = useState([]);
-  const [adminUsersStatus, setAdminUsersStatus] = useState("idle");
-  const [adminUsersError, setAdminUsersError] = useState("");
+  const [adminStatus, setAdminStatus] = useState("idle");
+  const [adminError, setAdminError] = useState("");
   const [adminActionError, setAdminActionError] = useState("");
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [authMode, setAuthMode] = useState("login");
-  const [registerUsername, setRegisterUsername] = useState("");
-  const [loginEmail, setLoginEmail] = useState("");
-  const [loginPassword, setLoginPassword] = useState("");
-  const [registerPasswordConfirmation, setRegisterPasswordConfirmation] = useState("");
-  const [loginError, setLoginError] = useState("");
-  const [authMessage, setAuthMessage] = useState("");
-  const [libraryError, setLibraryError] = useState("");
+  const [albumDialog, setAlbumDialog] = useState(null);
+  const [utilityPage, setUtilityPage] = useState("");
+  const [dashboardMode, setDashboardMode] = useState("user");
   const [search, setSearch] = useState("");
   const [activeView, setActiveView] = useState("overview");
   const [selectedAlbum, setSelectedAlbum] = useState(null);
+  const [albumFilter, setAlbumFilter] = useState("");
+  const [photoDimensions, setPhotoDimensions] = useState({});
   const [albumsOpen, setAlbumsOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [uploadItems, setUploadItems] = useState([]);
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [selectedPhotoUrl, setSelectedPhotoUrl] = useState("");
   const uploadInput = useRef(null);
-  const albumTree = useMemo(() => albums.map((album) => ({ id: String(album.id), name: album.name, children: [] })), [albums]);
+  const noticeTimeout = useRef(null);
+  const isAdmin = apiSession?.role === "ADMIN";
+  const isAdminView = isAdmin && dashboardMode === "admin";
 
-  useEffect(() => {
-    setUnauthorizedHandler(() => {
-      setIsAuthenticated(false);
-      setPhotos([]);
-      setAlbums([]);
-      setIsAdmin(false);
-      setUserRole(null);
-      setAdminUsers([]);
-      setAdminUsersStatus("idle");
-      setUploadItems([]);
-      setSelectedPhoto(null);
-      setPhotoTotal(0);
-      setLoginError("Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.");
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!selectedPhoto) { setSelectedPhotoUrl(""); return; }
-    let active = true;
-    let objectUrl;
-    loadPicture(selectedPhoto.original).then((url) => {
-      objectUrl = url;
-      if (active) setSelectedPhotoUrl(url);
-      else URL.revokeObjectURL(url);
-    }).catch((error) => showNotice(error.message));
-    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [selectedPhoto?.id]);
-
-  useEffect(() => {
-    if (!selectedPhoto) return;
-    const close = (event) => { if (event.key === "Escape") setSelectedPhoto(null); };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [selectedPhoto]);
+  const apiClient = useMemo(
+    () =>
+      API_BASE_URL
+        ? createPhotoCloudApi({
+            baseUrl: API_BASE_URL,
+            accessToken: apiSession?.accessToken,
+            tokenType: apiSession?.tokenType || "Bearer",
+          })
+        : null,
+    [apiSession?.accessToken, apiSession?.tokenType],
+  );
+  const flatAlbums = useMemo(() => flattenAlbums(albums), [albums]);
 
   const visiblePhotos = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("de");
     return photos.filter((photo) => {
-      const matchesSearch =
-        !query || photo.title.toLocaleLowerCase("de").includes(query);
-      const matchesAlbum = !selectedAlbum;
-      const matchesView =
-        activeView === "favorites"
-          ? photo.favorite
-          : activeView === "shared"
-            ? photo.shared
-            : true;
-
-      return matchesSearch && matchesAlbum && matchesView;
+      const matchesSearch = [photo.title, photo.filename, ...photo.tags]
+        .join(" ")
+        .toLocaleLowerCase("de")
+        .includes(query);
+      const matchesAlbum =
+        (!selectedAlbum || (photo.albumIds ?? []).includes(String(selectedAlbum))) &&
+        (!albumFilter || (photo.albumIds ?? []).includes(String(albumFilter)));
+      return matchesSearch && matchesAlbum && activeView !== "shared";
     });
-  }, [activeView, photos, search, selectedAlbum]);
+  }, [activeView, albumFilter, photos, search, selectedAlbum]);
+
+  useEffect(
+    () => () => {
+      if (noticeTimeout.current) window.clearTimeout(noticeTimeout.current);
+    },
+    [],
+  );
 
   const showNotice = (message) => {
     setNotice(message);
-    window.clearTimeout(showNotice.timeout);
-    showNotice.timeout = window.setTimeout(() => setNotice(""), 3200);
+    if (noticeTimeout.current) window.clearTimeout(noticeTimeout.current);
+    noticeTimeout.current = window.setTimeout(() => setNotice(""), 3200);
   };
 
-  const handleLogin = async (event) => {
-    event.preventDefault();
-    setIsLoading(true);
-    setLoginError("");
-    setAuthMessage("");
+  const handleApiLogin = async (email, password) => {
+    if (!apiClient) return;
+    const session = await apiClient.login(email, password);
+    window.sessionStorage.setItem(API_SESSION_KEY, JSON.stringify(session));
+    window.history.replaceState({}, "", "/");
+    setApiSession(session);
+    setDashboardMode("user");
+    setApiStatus("loading");
+    setApiError("");
+  };
 
-    try {
-      const session = await login(loginEmail, loginPassword);
-      setUserRole(session.role);
-      const isAdministrator = session.role === "ADMIN";
-      setIsAdmin(isAdministrator);
-      if (isAdministrator) void refreshAdminUsers();
-      setIsAuthenticated(true);
-      setLoginPassword("");
-      try {
-        await refreshLibrary();
-      } catch (error) {
-        setLibraryError(error.message || "Fotos konnten nicht geladen werden.");
-        showNotice(error.message || "Fotos konnten nicht geladen werden.");
-      }
-    } catch (error) {
-      setLoginError(error.message || "Anmeldung fehlgeschlagen.");
-    } finally {
-      setIsLoading(false);
+  const handleApiRegister = async (username, email, password) => {
+    if (!apiClient) return;
+    await apiClient.register(username, email, password);
+  };
+
+  const handleApiLogout = () => {
+    window.sessionStorage.removeItem(API_SESSION_KEY);
+    setApiSession(null);
+    setPhotos([]);
+    setAlbums([]);
+    setAdminUsers([]);
+    setAdminActionError("");
+    setAlbumDialog(null);
+    setSelectedPhoto(null);
+    setSelectedAlbum(null);
+    setDashboardMode("user");
+    setUtilityPage("");
+    setApiStatus("ready");
+  };
+
+  useEffect(() => {
+    if (!apiSession || !apiClient) return undefined;
+
+    let active = true;
+    const controller = new AbortController();
+    setApiStatus("loading");
+    setApiError("");
+    Promise.all([
+      apiClient.listPictures({ signal: controller.signal }),
+      apiClient.listAlbums({ signal: controller.signal }),
+    ])
+      .then(([pictureRecords, albumRecords]) => {
+        if (!active) return;
+        setPhotos(pictureRecords.map(mapApiPicture));
+        setAlbums(albumRecords.map(mapApiAlbum));
+        setApiStatus("ready");
+      })
+      .catch((error) => {
+        if (!active) return;
+        if (error instanceof ApiError && error.status === 401) {
+          handleApiLogout();
+          return;
+        }
+        setApiError(error.message || "Serverdaten konnten nicht geladen werden.");
+        setApiStatus("error");
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [apiClient, apiReload, apiSession]);
+
+  useEffect(() => {
+    if (!isAdmin || !apiClient) {
+      setAdminUsers([]);
+      setAdminStatus("idle");
+      setAdminError("");
+      return undefined;
     }
+
+    let active = true;
+    setAdminStatus("loading");
+    setAdminError("");
+    apiClient
+      .listAdminUsers()
+      .then((users) => {
+        if (!active) return;
+        setAdminUsers(users);
+        setAdminStatus("ready");
+      })
+      .catch((error) => {
+        if (!active) return;
+        if (error instanceof ApiError && error.status === 401) {
+          handleApiLogout();
+          return;
+        }
+        setAdminError(error.message || "Nutzerkonten konnten nicht geladen werden.");
+        setAdminStatus("error");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [apiClient, apiSession, isAdmin]);
+
+  const showAllPhotos = (view = "overview") => {
+    setDashboardMode("user");
+    setUtilityPage("");
+    setSelectedAlbum(null);
+    setSelectedPhoto(null);
+    setAlbumFilter("");
+    setSearch("");
+    setActiveView(view);
   };
 
-  const handleRegister = async (event) => {
-    event.preventDefault();
-    setIsLoading(true);
-    setLoginError("");
-    setAuthMessage("");
+  const selectAlbum = (albumId) => {
+    setDashboardMode("user");
+    setUtilityPage("");
+    setSelectedAlbum(albumId);
+    setSelectedPhoto(null);
+    setAlbumFilter("");
+    setSearch("");
+    setActiveView("photos");
+  };
 
-    if (loginPassword !== registerPasswordConfirmation) {
-      setLoginError("Die Passwörter stimmen nicht überein.");
-      setIsLoading(false);
+  const recordPhotoDimensions = (photoId, width, height) => {
+    setPhotoDimensions((current) => ({ ...current, [photoId]: { width, height } }));
+  };
+
+  const handleUpload = (event) => {
+    const input = event.currentTarget;
+    const files = Array.from(input.files ?? []);
+    input.value = "";
+    if (!files.length) {
+      showNotice("Es wurde keine Datei ausgewählt.");
       return;
     }
 
+    const supportedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+    const supportedFiles = files.filter((file) => supportedTypes.has(file.type));
+    const unsupportedCount = files.length - supportedFiles.length;
+    if (!supportedFiles.length) {
+      showNotice("Der Server unterstützt JPEG-, PNG- und WebP-Bilder.");
+      return;
+    }
+
+    void (async () => {
+      let uploadedCount = 0;
+      let failure;
+      for (const file of supportedFiles) {
+        try {
+          await apiClient.uploadPicture(file);
+          uploadedCount += 1;
+        } catch (error) {
+          failure = error;
+          if (error instanceof ApiError && error.status === 401) {
+            handleApiLogout();
+            break;
+          }
+        }
+      }
+
+      if (uploadedCount) setApiReload((current) => current + 1);
+      if (failure) {
+        showNotice(
+          `${uploadedCount} hochgeladen; Upload fehlgeschlagen: ${failure.message}`,
+        );
+      } else {
+        showNotice(
+          `${uploadedCount} ${uploadedCount === 1 ? "Foto" : "Fotos"} auf den Server hochgeladen.${unsupportedCount ? ` ${unsupportedCount} Datei(en) übersprungen.` : ""}`,
+        );
+      }
+    })();
+  };
+
+  const downloadPhoto = async (photo) => {
     try {
-      await register(registerUsername, loginEmail, loginPassword);
-      setAuthMode("login");
-      setRegisterUsername("");
-      setRegisterPasswordConfirmation("");
-      setLoginPassword("");
-      setAuthMessage("Konto erstellt. Du kannst dich jetzt anmelden.");
+      const blob = await apiClient.loadPicture(photo.id);
+      const downloadUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = downloadUrl;
+      link.download = photo.filename;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+      showNotice("Download gestartet.");
     } catch (error) {
-      setLoginError(error.message || "Registrierung fehlgeschlagen.");
-    } finally {
-      setIsLoading(false);
+      if (error instanceof ApiError && error.status === 401) {
+        handleApiLogout();
+        return;
+      }
+      showNotice(error.message || "Foto konnte nicht heruntergeladen werden.");
     }
   };
 
-  const switchAuthMode = (mode) => {
-    setAuthMode(mode);
-    setLoginError("");
-    setAuthMessage("");
-    setLoginPassword("");
-    setRegisterPasswordConfirmation("");
+  const handleUtilityAction = (label) => {
+    if (!pageTitles[label]) return;
+    if (label === "Profil bearbeiten") setDashboardMode("user");
+    setUtilityPage(label);
   };
 
-  const refreshLibrary = async () => {
-    setLibraryError("");
-    const [result, nextAlbums] = await Promise.all([listPictures(1), listAlbums()]);
-    setPhotos(result.pictures.map(toGalleryPhoto));
-    setPhotoTotal(result.total);
-    setPage(1);
-    setAlbums(nextAlbums.map((album) => ({ ...album, id: String(album.id) })));
+  const showAdminDashboard = () => {
+    if (!isAdmin) return;
+    setDashboardMode("admin");
+    setUtilityPage("");
+  };
+  const showUserDashboard = () => {
+    setDashboardMode("user");
+    setUtilityPage("");
   };
 
-  const refreshAdminUsers = async () => {
-    setAdminUsersStatus("loading");
-    setAdminUsersError("");
+  const handleCreateAlbum = async (name) => {
     try {
-      setAdminUsers(await listAdminUsers());
-      setAdminUsersStatus("loaded");
+      await apiClient.createAlbum(name);
+      setAlbumsOpen(true);
+      setApiReload((current) => current + 1);
+      showNotice(`Album „${name}“ wurde angelegt.`);
+      return true;
     } catch (error) {
-      setAdminUsersStatus("error");
-      setAdminUsersError(error.message || "Nutzer konnten nicht geladen werden.");
+      if (error instanceof ApiError && error.status === 401) {
+        handleApiLogout();
+      } else {
+        showNotice(error.message || "Album konnte nicht angelegt werden.");
+      }
+      return false;
+    }
+  };
+
+  const handleDeleteAlbum = async (albumId, moveToAlbumId) => {
+    try {
+      await apiClient.deleteAlbum(albumId, { moveToAlbumId });
+      if (String(selectedAlbum) === String(albumId)) setSelectedAlbum(null);
+      setApiReload((current) => current + 1);
+      showNotice(
+        moveToAlbumId
+          ? "Fotos wurden verschoben und das Album gelöscht."
+          : "Album und Fotos wurden endgültig gelöscht.",
+      );
+      return true;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        handleApiLogout();
+      } else {
+        showNotice(error.message || "Album konnte nicht gelöscht werden.");
+      }
+      return false;
+    }
+  };
+
+  const handleDeletePhoto = async (photo) => {
+    if (!window.confirm(`„${photo.filename}“ endgültig vom Server löschen?`)) return;
+    try {
+      await apiClient.deletePicture(photo.id);
+      setSelectedPhoto(null);
+      setApiReload((current) => current + 1);
+      showNotice("Foto wurde endgültig gelöscht.");
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        handleApiLogout();
+      } else {
+        showNotice(error.message || "Foto konnte nicht gelöscht werden.");
+      }
+    }
+  };
+
+  const handlePlacePhotoInAlbum = async (photo, targetAlbum, operation) => {
+    const albumId = targetAlbum === NO_ALBUM_TARGET ? null : Number(targetAlbum);
+    try {
+      const updatedPicture = mapApiPicture(await apiClient.updatePictureAlbum(photo.id, {
+        albumId,
+        operation,
+      }));
+      setPhotos((current) =>
+        current.map((item) => (String(item.id) === String(updatedPicture.id) ? updatedPicture : item)),
+      );
+      setSelectedPhoto(updatedPicture);
+      showNotice(
+        operation === "move"
+          ? albumId === null
+            ? "Foto wurde aus allen Alben entfernt."
+            : "Foto wurde verschoben."
+          : "Foto wurde ins Album kopiert.",
+      );
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        handleApiLogout();
+      } else {
+        showNotice(error.message || "Foto konnte nicht dem Album zugeordnet werden.");
+      }
     }
   };
 
   const handleCreateAdminUser = async (user) => {
     setAdminActionError("");
     try {
-      await createAdminUser(user);
-      await refreshAdminUsers();
+      const createdUser = await apiClient.createAdminUser(user);
+      setAdminUsers((current) => [...current, createdUser]);
       return true;
     } catch (error) {
-      setAdminActionError(error.message || "Nutzerkonto konnte nicht angelegt werden.");
+      if (error instanceof ApiError && error.status === 401) {
+        handleApiLogout();
+      } else {
+        setAdminActionError(error.message || "Nutzerkonto konnte nicht angelegt werden.");
+      }
       return false;
     }
   };
@@ -375,535 +461,229 @@ function App() {
   const handleChangeAdminUserRole = async (userId, role) => {
     setAdminActionError("");
     try {
-      await changeAdminUserRole(userId, role);
-      await refreshAdminUsers();
+      const updatedUser = await apiClient.changeAdminUserRole(userId, role);
+      setAdminUsers((current) =>
+        current.map((user) => (user.id === userId ? updatedUser : user)),
+      );
+      return true;
     } catch (error) {
-      setAdminActionError(error.message || "Nutzerrolle konnte nicht geändert werden.");
+      if (error instanceof ApiError && error.status === 401) {
+        handleApiLogout();
+      } else {
+        setAdminActionError(error.message || "Nutzerrolle konnte nicht geändert werden.");
+      }
+      return false;
     }
   };
 
   const handleDeleteAdminUser = async (userId) => {
     setAdminActionError("");
     try {
-      await deleteAdminUser(userId);
-      await refreshAdminUsers();
+      await apiClient.deleteAdminUser(userId);
+      setAdminUsers((current) => current.filter((user) => user.id !== userId));
+      return true;
     } catch (error) {
-      setAdminActionError(error.message || "Nutzerkonto konnte nicht gelöscht werden.");
+      if (error instanceof ApiError && error.status === 401) {
+        handleApiLogout();
+      } else {
+        setAdminActionError(error.message || "Nutzerkonto konnte nicht gelöscht werden.");
+      }
+      return false;
     }
   };
 
-  const loadMorePhotos = async () => {
-    setIsLoading(true);
-    try {
-      const result = await listPictures(page + 1);
-      setPhotos((current) => [...current, ...result.pictures.map(toGalleryPhoto)]);
-      setPhotoTotal(result.total);
-      setPage(page + 1);
-    } catch (error) { setLibraryError(error.message || "Fotos konnten nicht geladen werden."); showNotice(error.message || "Fotos konnten nicht geladen werden."); }
-    finally { setIsLoading(false); }
-  };
-
-  const handleLogout = () => {
-    clearAccessToken();
-    setIsAuthenticated(false);
-    setIsAdmin(false);
-    setUserRole(null);
-    setAdminUsers([]);
-    setAdminUsersStatus("idle");
-    setAdminUsersError("");
-    setAdminActionError("");
-    setPhotos([]);
-    setAlbums([]);
-    setPhotoTotal(0);
-    setUploadItems([]);
-    setSelectedPhoto(null);
-    setLoginPassword("");
-    setRegisterPasswordConfirmation("");
-    setLoginError("");
-    setAuthMessage("");
-    setLibraryError("");
-  };
-
-  const showAllPhotos = (view = "overview") => {
-    setSelectedAlbum(null);
-    setSearch("");
-    setActiveView(view);
-  };
-
-  const selectAlbum = (albumId) => {
-    setSelectedAlbum(albumId);
-    setSearch("");
-    setActiveView("overview");
-    showNotice("Die aktuelle Foto-API liefert keine Zuordnung zu Alben.");
-  };
-
-  const toggleFavorite = (photoId) => {
-    setPhotos((current) =>
-      current.map((photo) =>
-        photo.id === photoId ? { ...photo, favorite: !photo.favorite } : photo,
-      ),
-    );
-    showNotice("Favoriten werden nur lokal angezeigt und nicht vom Backend gespeichert.");
-  };
-
-  const handleUpload = async (event) => {
-    const files = Array.from(event.target.files ?? []);
-    if (!files.length) return;
-    const items = files.map((file) => ({ name: file.name, progress: 0, error: "Wird geprüft …" }));
-    setUploadItems(items);
-    event.target.value = "";
-    const hashes = await Promise.all(files.map(async (file) => {
-      try { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()))].map((byte) => byte.toString(16).padStart(2, "0")).join(""); }
-      catch { return null; }
-    }));
-    let missing = new Set(hashes.filter(Boolean));
-    try { missing = new Set(await findMissingHashes(hashes.filter(Boolean))); }
-    catch (error) { showNotice(error.message || "Duplikate konnten nicht geprüft werden."); }
-    const nextItems = [...items];
-    for (let index = 0; index < files.length; index += 1) {
-      const file = files[index];
-      const hash = hashes[index];
-      if (!file.type.startsWith("image/")) { nextItems[index] = { ...nextItems[index], error: "Kein unterstütztes Bildformat." }; setUploadItems([...nextItems]); continue; }
-      if (hash && !missing.has(hash)) { nextItems[index] = { ...nextItems[index], progress: 100, error: "Bereits vorhanden – übersprungen." }; setUploadItems([...nextItems]); continue; }
-      nextItems[index] = { ...nextItems[index], error: "Upload läuft …" }; setUploadItems([...nextItems]);
-      try {
-        await uploadPicture(file, (progress) => { nextItems[index] = { ...nextItems[index], progress }; setUploadItems([...nextItems]); }, hash, selectedAlbum);
-        nextItems[index] = { ...nextItems[index], progress: 100, error: "Hochgeladen." };
-      } catch (error) { nextItems[index] = { ...nextItems[index], error: error.message }; }
-      setUploadItems([...nextItems]);
-    }
-    await refreshLibrary().catch((error) => { setLibraryError(error.message || "Fotos konnten nicht geladen werden."); showNotice(error.message); });
-  };
-
-  const handleDownload = async (photo) => {
-    try { await downloadPicture(photo.original); }
-    catch (error) { showNotice(error.message || "Download fehlgeschlagen."); }
-  };
-
-  const handleUtilityAction = (label) => {
-    showNotice(
-      label === "Benachrichtigungen"
-        ? "Du bist auf dem neuesten Stand."
-        : `${label} ist in dieser Dashboard-Vorschau noch nicht verbunden.`,
-    );
-  };
-
-  const pageTitle = selectedAlbum
-    ? getAlbumName(selectedAlbum, albumTree)
-    : search.trim()
-      ? "Suchergebnisse"
-      : activeView === "overview"
-        ? "Übersicht"
-        : activeView === "favorites"
-          ? "Favoriten"
-          : activeView === "shared"
-            ? selectedAlbum
-              ? getAlbumName(selectedAlbum, albumTree)
-              : "Geteilte Alben"
+  const pageTitle = selectedPhoto
+    ? selectedPhoto.title
+    : selectedAlbum
+      ? getAlbumName(selectedAlbum, albums)
+      : search.trim()
+        ? "Suchergebnisse"
+        : activeView === "shared"
+          ? "Geteilte Alben"
+          : activeView === "overview"
+            ? "Übersicht"
             : "Alle Fotos";
-
-  const showOverview = activeView === "overview" && !selectedAlbum && !search.trim();
+  const displayedPageTitle = utilityPage ? pageTitles[utilityPage] : pageTitle;
+  const showOverview =
+    activeView === "overview" &&
+    !selectedAlbum &&
+    !search.trim() &&
+    !albumFilter &&
+    !selectedPhoto;
   const recentPhotos = photos.slice(0, 4);
+  const isApiConfigured = Boolean(API_BASE_URL);
+  const profile = apiSession
+    ? {
+        username: apiSession.username,
+        email: apiSession.email,
+        role: isAdmin ? "Administrator" : "Nutzer",
+      }
+    : null;
 
-  if (!isAuthenticated) {
-    if (window.location.pathname === "/login") {
-      const isRegistering = authMode === "register";
-
-      return (
-        <main className="public-home login-page">
-          <header><a className="public-logo" href="/">airpx<span>cloud</span></a><a href="/register">Registrieren</a></header>
-          <form
-            aria-labelledby="login-title"
-            className="login-card setup-card"
-            onSubmit={isRegistering ? handleRegister : handleLogin}
-          >
-            <span className="login-brand">airpx<span>cloud</span></span>
-            <h1 id="login-title">{isRegistering ? "Konto erstellen" : "Bei PhotoCloud anmelden"}</h1>
-            <p>
-              {isRegistering
-                ? "Erstelle dein PhotoCloud-Konto, um deine Fotos sicher zu verwalten."
-                : "Melde dich mit deinem PhotoCloud-Konto an, um deine Fotos zu sehen."}
-            </p>
-            {isRegistering && (
-              <>
-                <label htmlFor="register-username">Benutzername</label>
-                <input
-                  autoComplete="username"
-                  id="register-username"
-                  onChange={(event) => setRegisterUsername(event.target.value)}
-                  required
-                  type="text"
-                  value={registerUsername}
-                />
-              </>
-            )}
-            <label htmlFor="login-email">E-Mail</label>
-            <input
-              autoComplete="username"
-              id="login-email"
-              onChange={(event) => setLoginEmail(event.target.value)}
-              required
-              type="email"
-              value={loginEmail}
-            />
-            <label htmlFor="login-password">Passwort</label>
-            <input
-              autoComplete={isRegistering ? "new-password" : "current-password"}
-              id="login-password"
-              minLength={isRegistering ? 8 : undefined}
-              onChange={(event) => setLoginPassword(event.target.value)}
-              required
-              type="password"
-              value={loginPassword}
-            />
-            {isRegistering && (
-              <>
-                <label htmlFor="register-password-confirmation">Passwort wiederholen</label>
-                <input
-                  autoComplete="new-password"
-                  id="register-password-confirmation"
-                  minLength={8}
-                  onChange={(event) => setRegisterPasswordConfirmation(event.target.value)}
-                  required
-                  type="password"
-                  value={registerPasswordConfirmation}
-                />
-              </>
-            )}
-            {authMessage && <p className="login-message" role="status">{authMessage}</p>}
-            {loginError && <p className="login-error" role="alert">{loginError}</p>}
-            <button className="login-submit" disabled={isLoading} type="submit">
-              {isLoading
-                ? (isRegistering ? "Konto wird erstellt …" : "Anmeldung läuft …")
-                : (isRegistering ? "Registrieren" : "Anmelden")}
-            </button>
-            <button
-              className="login-switch"
-              onClick={() => switchAuthMode(isRegistering ? "login" : "register")}
-              type="button"
-            >
-              {isRegistering ? "Du hast bereits ein Konto? Anmelden" : "Noch kein Konto? Registrieren"}
-            </button>
-          </form>
-        </main>
-      );
+  if (!apiSession) {
+    const publicPath = window.location.pathname.replace(/\/$/, "") || "/";
+    if (publicPath === "/login") {
+      if (!isApiConfigured) {
+        return (
+          <main className="api-login-shell">
+            <section className="api-login-card">
+              <p className="detail-kicker">AIRPX PHOTOCLOUD</p>
+              <h1>Server konfigurieren</h1>
+              <p>
+                Die Web-App benötigt eine API-Adresse. Setze{" "}
+                <code>VITE_API_BASE_URL=/api</code> in <code>webapp/.env.local</code>{" "}
+                und starte den Entwicklungsserver neu.
+              </p>
+            </section>
+          </main>
+        );
+      }
+      return <ApiLoginPage onLogin={handleApiLogin} onRegister={handleApiRegister} />;
     }
-    if (window.location.pathname === "/register") return <RegisterPage loginPath="/login" />;
-    if (window.location.pathname.replace(/\/$/, "") === "/getstarted") return <GettingStartedPage />;
+
+    if (publicPath === "/register") return <RegisterPage loginPath="/login" />;
+    if (publicPath === "/getstarted") return <GettingStartedPage />;
     return <HomePage loginPath="/login" registerPath="/register" gettingStartedPath="/getstarted/" />;
   }
 
-  return (
-    <div className="app-shell">
-      <aside aria-label="Hauptnavigation" className="left-panel">
-        <a
-          aria-label="AirPX PhotoCloud Startseite"
-          className="brand"
-          href="#dashboard"
-          onClick={() => showAllPhotos()}
-        >
-          <span aria-hidden="true" className="brand-bubbles">
-            <i />
-            <i />
-            <i />
-          </span>
-          <span className="brand-name">
-            airpx<span>cloud</span>
-          </span>
-        </a>
-
-        {isAdmin ? (
-          <nav aria-label="Administration" className="primary-nav">
-            <div className="nav-item active">
-              <Icon name="home" size={19} />
-              <span>Admin-Dashboard</span>
-            </div>
-          </nav>
-        ) : <nav aria-label="Bibliothek" className="primary-nav">
-          <button
-            aria-current={activeView === "overview" && !selectedAlbum ? "page" : undefined}
-            className={`nav-item ${activeView === "overview" && !selectedAlbum ? "active" : ""}`}
-            onClick={() => showAllPhotos()}
-            type="button"
-          >
-            <Icon name="home" size={19} />
-            <span>Übersicht</span>
-          </button>
-          <button
-            aria-current={activeView === "photos" ? "page" : undefined}
-            className={`nav-item ${activeView === "photos" ? "active" : ""}`}
-            onClick={() => showAllPhotos("photos")}
-            type="button"
-          >
-            <Icon name="photos" size={19} />
-            <span>Fotos</span>
-          </button>
-          <button
-            aria-current={activeView === "favorites" ? "page" : undefined}
-            className={`nav-item ${activeView === "favorites" ? "active" : ""}`}
-            onClick={() => showAllPhotos("favorites")}
-            type="button"
-          >
-            <Icon name="heart" size={19} />
-            <span>Favoriten</span>
-          </button>
-          <button
-            aria-expanded={albumsOpen}
-            className={`nav-item album-toggle ${albumsOpen || selectedAlbum ? "active" : ""}`}
-            onClick={() => setAlbumsOpen((open) => !open)}
-            type="button"
-          >
-            <Icon name="albums" size={19} />
-            <span>Alben</span>
-            <Icon
-              className={`tree-chevron ${albumsOpen ? "expanded" : ""}`}
-              name="chevron"
-              size={15}
-            />
-          </button>
-          {albumsOpen && (albums.length ? (
-            <div aria-label="Alben" className="album-tree">
-              <AlbumTree
-                albums={albumTree}
-                onSelect={selectAlbum}
-                selectedAlbum={selectedAlbum}
-              />
-            </div>
-          ) : <p className="album-empty">Keine eigenen Alben.</p>)}
-        </nav>}
-
-        {!isAdmin && <div className="sidebar-bottom">
-          <button
-            aria-current={activeView === "shared" ? "page" : undefined}
-            className={`nav-item share-link ${activeView === "shared" ? "active" : ""}`}
-            onClick={() => showAllPhotos("shared")}
-            type="button"
-          >
-            <Icon name="shared" size={19} />
-            <span>Teilen</span>
-            <span className="nav-count">0</span>
-          </button>
-        </div>}
-      </aside>
-
-      <main className="main-panel" id="dashboard">
-        <header className="topbar">
-          <h1>{isAdmin ? "Admin-Dashboard" : pageTitle}</h1>
-          <div className="topbar-actions">
-            {!isAdmin && (
-              <label className="search-field">
-                <Icon name="search" size={18} />
-                <input
-                  aria-label="Fotos suchen"
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Fotos suchen"
-                  type="search"
-                  value={search}
-                />
-              </label>
-            )}
-            {userRole === "ADMIN" && <div aria-label="Ansicht wechseln" className="role-switch" role="group">
-              <button
-                aria-pressed={!isAdmin}
-                className={!isAdmin ? "selected" : ""}
-                onClick={() => setIsAdmin(false)}
-                type="button"
-              >
-                Nutzer
-              </button>
-              <button
-                aria-pressed={isAdmin}
-                className={isAdmin ? "selected" : ""}
-                onClick={() => {
-                  setIsAdmin(true);
-                  void refreshAdminUsers();
-                }}
-                type="button"
-              >
-                Admin
-              </button>
-            </div>}
-          </div>
-        </header>
-
-        <input
-          accept="image/jpeg,image/png,image/webp"
-          aria-label="Fotos zum Hochladen auswählen"
-          className="visually-hidden"
-          multiple
-          onChange={handleUpload}
-          ref={uploadInput}
-          type="file"
-        />
-        {uploadItems.length > 0 && <div className="upload-feedback" aria-live="polite">
-          {uploadItems.map((item, index) => <div key={`${item.name}-${index}`}><strong>{item.name}</strong><span>{item.error}</span><progress max="100" value={item.progress} /></div>)}
-        </div>}
-        {libraryError && <p className="library-error" role="alert">{libraryError} <button onClick={() => refreshLibrary().catch((error) => setLibraryError(error.message))} type="button">Erneut versuchen</button></p>}
-
-        {isLoading && <p aria-live="polite" className="photo-loading">Fotos werden geladen …</p>}
-
-        {isAdmin ? (
-          <AdminDashboard
-            actionError={adminActionError}
-            currentUserEmail={loginEmail}
-            onChangeUserRole={handleChangeAdminUserRole}
-            onCreateUser={handleCreateAdminUser}
-            onDeleteUser={handleDeleteAdminUser}
-            users={adminUsers}
-            usersStatus={adminUsersStatus}
-            usersError={adminUsersError}
-          />
-        ) : activeView === "shared" && !selectedAlbum && !search.trim() ? (
-          <section aria-labelledby="all-shared-albums-title" className="shared-library">
-            <div className="shared-library-heading">
-              <h2 id="all-shared-albums-title">Alle geteilten Alben</h2>
-              <span>Backend-Unterstützung fehlt</span>
-            </div>
-            <p className="empty-state">Freigaben werden von der aktuellen API noch nicht unterstützt.</p>
-          </section>
-        ) : showOverview ? (
-          <section aria-label="Übersicht" className="overview-content">
-            <section aria-labelledby="recent-photos-title" className="overview-section">
-              <div className="overview-section-heading">
-                <h2 id="recent-photos-title">Zuletzt hinzugefügte Medien</h2>
-                <button
-                  className="overview-link"
-                  onClick={() => showAllPhotos("photos")}
-                  type="button"
-                >
-                  Alle Fotos <Icon name="chevron" size={15} />
-                </button>
-              </div>
-              <div className="overview-photo-grid">
-                {recentPhotos.length ? recentPhotos.map((photo) => (
-                  <OverviewPhoto
-                    key={photo.id}
-                    onOpen={() => showAllPhotos("photos")}
-                    photo={photo}
-                  />
-                )) : <p className="data-empty">Deine Fotos erscheinen hier nach dem ersten Upload.</p>}
-              </div>
-            </section>
-
-            <section
-              aria-labelledby="shared-photos-title"
-              className="overview-section shared-photos-section"
-            >
-              <div className="overview-section-heading">
-                <h2 id="shared-photos-title">Neu in geteilten Alben</h2>
-                <button
-                  className="overview-link"
-                  onClick={() => showAllPhotos("shared")}
-                  type="button"
-                >
-                  Alle geteilten Alben <Icon name="chevron" size={15} />
-                </button>
-              </div>
-              <div className="overview-photo-grid"><p className="data-empty">Geteilte Fotos sind mit der aktuellen API noch nicht verfügbar.</p></div>
-            </section>
-          </section>
-        ) : (
-          <section aria-label={pageTitle} className="gallery">
-          {visiblePhotos.length ? (
-            <div className="photo-grid">
-              {visiblePhotos.map((photo) => (
-                <PhotoCard
-                  key={photo.id}
-                  onFavorite={toggleFavorite}
-                  onDownload={handleDownload}
-                  onOpen={setSelectedPhoto}
-                  photo={photo}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="empty-state">
-              <Icon name="photos" size={24} />
-              <strong>{isLoading ? "Fotos werden geladen …" : selectedAlbum ? "Album-Zuordnung nicht verfügbar" : "Keine Fotos gefunden"}</strong>
-              {selectedAlbum && <span>Die aktuelle API liefert keine Fotozuordnung zu Alben.</span>}
-            </div>
-          )}
-          {!selectedAlbum && photos.length < photoTotal && <button className="load-more-button" disabled={isLoading} onClick={loadMorePhotos} type="button">{isLoading ? "Lädt …" : "Mehr Fotos laden"}</button>}
-          </section>
-        )}
-      </main>
-
-      <aside aria-label="Profil und seltene Aktionen" className={`right-panel ${isAdmin ? "admin-right-panel" : ""}`}>
-        <section className={`profile-card ${isAdmin ? "admin-profile-card" : ""}`}>
-          <div className="profile-cover">
-            <span className="profile-avatar">{isAdmin ? "A" : "S"}</span>
-            <button
-              aria-label="Profil bearbeiten"
-              className="profile-edit"
-              onClick={() => handleUtilityAction("Profil bearbeiten")}
-              type="button"
-            >
-              <Icon name="edit" size={15} />
-            </button>
-          </div>
-          <div className="profile-info">
-            <h2>{loginEmail.split("@")[0]}</h2>
-            <span>{isAdmin ? "Administrator" : loginEmail}</span>
-          </div>
-        </section>
-
-        {!isAdmin && <section aria-label="Benachrichtigungen" className="notification-card">
-          <div className="notification-card-icon">
-            <Icon name="bell" size={18} />
-          </div>
-          <div className="notification-card-copy">
-            <strong>Benachrichtigungen</strong>
-            <span>Freigaben und Benachrichtigungen sind noch nicht angebunden.</span>
-          </div>
-        </section>}
-
-        {isAdmin ? (
-          <section aria-label="Systemstatus" className="admin-status-card">
-            <span><strong>Nutzerverwaltung</strong><small>Systemkennzahlen sind nicht verfügbar.</small></span>
-          </section>
-        ) : <section className="utility-section">
-          <h2>Weitere Optionen</h2>
-          <nav aria-label="Weitere Optionen" className="utility-nav">
-            {utilityActions.map((action) => (
-              <button
-                className="utility-item"
-                key={action.label}
-                onClick={() =>
-                  action.upload
-                    ? uploadInput.current?.click()
-                    : handleUtilityAction(action.label)
-                }
-                type="button"
-              >
-                <Icon name={action.icon} size={18} />
-                <span>{action.label}</span>
-                <Icon className="utility-chevron" name="chevron" size={15} />
-              </button>
-            ))}
-          </nav>
-        </section>}
-
+  let page;
+  if (apiStatus === "loading") {
+    page = (
+      <section className="api-page-state" role="status">
+        Serverdaten werden geladen …
+      </section>
+    );
+  } else if (apiStatus === "error") {
+    page = (
+      <section className="api-page-state" role="alert">
+        <strong>Serverdaten konnten nicht geladen werden.</strong>
+        <span>{apiError}</span>
         <button
-          className="logout-button"
-          onClick={handleLogout}
+          className="detail-action-button"
+          onClick={() => setApiReload((current) => current + 1)}
           type="button"
         >
-          <Icon name="logout" size={17} />
-          Abmelden
+          Erneut versuchen
         </button>
-      </aside>
+      </section>
+    );
+  } else if (utilityPage) {
+    page = (
+      <UtilityPage
+        isAdmin={isAdmin}
+        onBack={() => setUtilityPage("")}
+        page={utilityPage}
+        profile={profile}
+      />
+    );
+  } else if (isAdminView) {
+    page = (
+      <AdminDashboard
+        actionError={adminActionError}
+        currentUserEmail={apiSession.email}
+        onChangeUserRole={handleChangeAdminUserRole}
+        onCreateUser={handleCreateAdminUser}
+        onDeleteUser={handleDeleteAdminUser}
+        users={adminUsers}
+        usersError={adminError}
+        usersStatus={adminStatus}
+      />
+    );
+  } else if (selectedPhoto) {
+    page = (
+      <PhotoDetail
+        albums={flatAlbums}
+        capabilities={{
+          canEdit: false,
+          canToggleFavorite: false,
+          canManageAlbums: true,
+          canDelete: true,
+        }}
+        dimensions={photoDimensions[selectedPhoto.id]}
+        loadImage={apiClient.loadPicture}
+        onBack={() => setSelectedPhoto(null)}
+        onDownload={() => downloadPhoto(selectedPhoto)}
+        onDimensions={(width, height) =>
+          recordPhotoDimensions(selectedPhoto.id, width, height)
+        }
+        onDelete={() => handleDeletePhoto(selectedPhoto)}
+        onPlaceInAlbum={(albumId, operation) =>
+          handlePlacePhotoInAlbum(selectedPhoto, albumId, operation)
+        }
+        photo={selectedPhoto}
+      />
+    );
+  } else if (activeView === "shared" && !search.trim() && !selectedAlbum) {
+    page = <SharedAlbumsPage />;
+  } else if (showOverview) {
+    page = (
+      <OverviewPage
+        loadImage={apiClient.loadPicture}
+        onOpenPhoto={setSelectedPhoto}
+        onShowAllPhotos={showAllPhotos}
+        onUpload={() => uploadInput.current?.click()}
+        recentPhotos={recentPhotos}
+      />
+    );
+  } else {
+    page = (
+      <PhotoGallery
+        albumFilter={albumFilter}
+        allAlbums={flatAlbums}
+        categoryFilter=""
+        loadImage={apiClient.loadPicture}
+        onOpenPhoto={setSelectedPhoto}
+        pageTitle={pageTitle}
+        photoCategories={[]}
+        setAlbumFilter={setAlbumFilter}
+        totalPhotoCount={photos.length}
+        visiblePhotos={visiblePhotos}
+        canToggleFavorite={false}
+      />
+    );
+  }
 
-      {notice && (
-        <div aria-live="polite" className="toast" role="status">
-          {notice}
-        </div>
-      )}
-      {selectedPhoto && <div aria-label={selectedPhoto.title} aria-modal="true" className="photo-lightbox" onClick={() => setSelectedPhoto(null)} role="dialog">
-        <button aria-label="Foto schließen" className="photo-lightbox-close" onClick={() => setSelectedPhoto(null)} type="button">×</button>
-        {selectedPhotoUrl ? <img alt={selectedPhoto.filename} onClick={(event) => event.stopPropagation()} src={selectedPhotoUrl} /> : <span>Foto wird geladen …</span>}
-        <div className="photo-lightbox-footer" onClick={(event) => event.stopPropagation()}><strong>{selectedPhoto.filename}</strong><button onClick={() => handleDownload(selectedPhoto)} type="button"><Icon name="download" size={17} /> Original herunterladen</button></div>
-      </div>}
-    </div>
+  return (
+    <DashboardLayout
+      activeView={activeView}
+      albums={albums}
+      albumsLoading={apiStatus === "loading"}
+      albumsOpen={albumsOpen}
+      isAdmin={isAdmin}
+      isAdminView={isAdminView}
+      notice={notice}
+      onLogout={handleApiLogout}
+      onCreateAlbum={() => setAlbumDialog({ type: "create" })}
+      onDeleteAlbum={(albumId) => setAlbumDialog({ type: "delete", albumId })}
+      onSearchChange={setSearch}
+      onShowAdminDashboard={showAdminDashboard}
+      onShowUserDashboard={showUserDashboard}
+      onSelectAlbum={selectAlbum}
+      onShowAllPhotos={showAllPhotos}
+      onToggleAlbums={() => setAlbumsOpen((open) => !open)}
+      onUpload={() => uploadInput.current?.click()}
+      onUploadSelected={handleUpload}
+      onUtilityAction={handleUtilityAction}
+      heading={utilityPage ? pageTitles[utilityPage] : undefined}
+      pageTitle={displayedPageTitle}
+      profileLabel={profile.role}
+      profileName={profile.username}
+      profileSubtitle={profile.email}
+      search={search}
+      selectedAlbum={selectedAlbum}
+      showSearch={!utilityPage && activeView !== "shared"}
+      uploadAccept="image/jpeg,image/png,image/webp"
+      uploadInput={uploadInput}
+    >
+      {page}
+      <AlbumManagementDialog
+        albums={flatAlbums}
+        dialog={albumDialog}
+        onCancel={() => setAlbumDialog(null)}
+        onCreate={handleCreateAlbum}
+        onDelete={handleDeleteAlbum}
+      />
+    </DashboardLayout>
   );
 }
 

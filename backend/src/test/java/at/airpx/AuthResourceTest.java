@@ -23,6 +23,9 @@ class AuthResourceTest {
                 .statusCode(200)
                 .body("tokenType", org.hamcrest.Matchers.equalTo("Bearer"))
                 .body("accessToken", matchesPattern("[A-Za-z0-9_-]+"))
+                .body("username", equalTo("Testuser"))
+                .body("email", equalTo("test@example.com"))
+                .body("role", equalTo("ADMIN"))
                 .body("expiresAt", org.hamcrest.Matchers.notNullValue());
     }
 
@@ -81,6 +84,7 @@ class AuthResourceTest {
                 .then()
                 .statusCode(200)
                 .body("accessToken", notNullValue())
+                .body("role", equalTo("USER"))
                 .body("tokenType", equalTo("Bearer"));
     }
 

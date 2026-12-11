@@ -2,26 +2,34 @@ package at.airpx.workloads.album;
 
 import at.airpx.model.album.AlbumDTO;
 import at.airpx.workloads.account.AccountRepository;
+import at.airpx.workloads.picture.PictureService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 @ApplicationScoped
 public class AlbumServiceImpl implements AlbumService {
     private final AlbumRepository albumRepository;
     private final AlbumMapper albumMapper;
     private final AccountRepository accountRepository;
+    private final PictureService pictures;
 
     public AlbumServiceImpl(
-            AlbumRepository albumRepository, AlbumMapper albumMapper, AccountRepository accountRepository) {
+            AlbumRepository albumRepository,
+            AlbumMapper albumMapper,
+            AccountRepository accountRepository,
+            PictureService pictures) {
         this.albumRepository = albumRepository;
         this.albumMapper = albumMapper;
         this.accountRepository = accountRepository;
+        this.pictures = pictures;
     }
 
     @Override
     public List<AlbumDTO> findAllAlbums(long accountId) {
-        return albumRepository.findVisibleTo(accountId).stream()
+        return albumRepository.findByOwnerId(accountId).stream()
                 .map(albumMapper::toDTO)
                 .toList();
     }
@@ -69,5 +77,35 @@ public class AlbumServiceImpl implements AlbumService {
         var picture =
                 albumRepository.findPictureOwnedBy(pictureId, accountId).orElseThrow(PictureNotFoundException::new);
         album.removePicture(picture);
+    }
+
+    @Override
+    @Transactional
+    public Optional<AlbumDTO> createAlbum(long ownerId, String name) {
+        return accountRepository.findById(ownerId).map(owner -> {
+            Album album = new Album();
+            album.setName(name.strip());
+            album.setCreatedAt(LocalDateTime.now());
+            album.setOwner(owner);
+            albumRepository.persist(album);
+            return albumMapper.toDTO(album);
+        });
+    }
+
+    @Override
+    @Transactional
+    public boolean deleteAlbum(long ownerId, long albumId, Long moveToAlbumId) {
+        if (albumRepository.findByIdAndOwner(albumId, ownerId).isEmpty()) return false;
+        if (moveToAlbumId != null) {
+            if (moveToAlbumId == albumId
+                    || albumRepository.findByIdAndOwner(moveToAlbumId, ownerId).isEmpty()) {
+                throw new IllegalArgumentException("move target must be another album owned by this account");
+            }
+            return albumRepository.movePicturesAndDeleteOwned(albumId, moveToAlbumId, ownerId);
+        }
+
+        List<Long> pictureIds = albumRepository.findPictureIdsByAlbumIdAndOwner(albumId, ownerId);
+        pictures.deleteOwned(ownerId, pictureIds);
+        return albumRepository.deleteOwned(albumId, ownerId);
     }
 }

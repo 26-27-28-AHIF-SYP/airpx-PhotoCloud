@@ -15,6 +15,7 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -63,10 +64,17 @@ public class AlbumResource {
 
     @DELETE
     @Path("/{albumId}")
-    public Response delete(@PathParam("albumId") long albumId, @Context SecurityContext security) {
+    public Response delete(
+            @PathParam("albumId") long albumId,
+            @QueryParam("moveToAlbumId") Long moveToAlbumId,
+            @Context SecurityContext security) {
         try {
-            albumService.delete(accountId(security), albumId);
-            return Response.noContent().build();
+            return albumService.deleteAlbum(accountId(security), albumId, moveToAlbumId)
+                    ? Response.noContent().build()
+                    : error(Response.Status.NOT_FOUND, "album not found");
+        } catch (IllegalArgumentException exception) {
+            return error(Response.Status.BAD_REQUEST, exception.getMessage());
+        }
         } catch (AlbumNotFoundException exception) {
             return error(Response.Status.NOT_FOUND, "album not found");
         }

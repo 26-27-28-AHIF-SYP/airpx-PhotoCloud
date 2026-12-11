@@ -102,8 +102,8 @@ already passed:
 ./mvnw package -DskipTests
 ```
 
-The root `Dockerfile` builds the Quarkus application in a Maven stage, so no
-separate Maven package step is needed before building the Docker image.
+The root `Dockerfile` copies `target/quarkus-app/`, so the Maven package step
+must run before building the Docker image.
 
 Start the Docker Compose deployment from `backend/`:
 
@@ -151,20 +151,16 @@ PHOTO_STORAGE_DIRECTORY
 PHOTO_MAX_BODY_SIZE
 PHOTO_MAX_SIZE
 PHOTO_PAGE_SIZE_MAX
-CORS_ORIGINS
 ```
 
 `PHOTO_STORAGE_DIRECTORY` defaults to `./data/photos` in the application and
 is set to `/var/lib/photocloud/photos` by the Compose example. Compose mounts
-that container directory on the `photo_data` Docker volume. `PHOTO_MAX_BODY_SIZE`
+the configured container directory on the `photo_data` Docker volume. `PHOTO_MAX_BODY_SIZE`
 sets `quarkus.http.limits.max-body-size` and defaults to `100M`.
-`CORS_ORIGINS` is a comma-separated list of exact allowed browser origins in
-production. Development CORS allows only the explicitly configured Vite hosts.
 
 The bootstrap values are optional. If all required bootstrap values are
-present, the application creates the account only when neither that normalized
-email nor the configured username already exists. It does not update an
-existing account's password.
+present, the application creates the account only when that normalized email does
+not already exist. It does not update an existing account's password.
 
 Never put real credentials in tracked files. The test configuration contains a
 deliberate test-only account and must not be used as a production credential
@@ -192,13 +188,12 @@ POST /api/pictures/missing
 POST /api/pictures            (multipart upload)
 GET  /api/pictures            (paginated metadata list)
 GET  /api/pictures/{pictureId} (image file stream)
+PUT  /api/pictures/{pictureId}/albums (copy or move into an owned album)
+DELETE /api/pictures/{pictureId}
 ```
 
-All `/api/pictures` routes and `GET /api/albums` require
-`Authorization: Bearer <token>`. The album list is owner-scoped; album tables
-and permission entities exist, but there are no album create/edit or sharing
-endpoints. The missing-hash request is JSON
-`{ "hashes": ["<sha256>"] }` and returns
+All `/api/pictures` routes require `Authorization: Bearer <token>`. The missing
+hash request is JSON `{ "hashes": ["<sha256>"] }` and returns
 `{ "missingHashes": [...] }`. Upload multipart fields are `file` plus optional
 `filename`, `capturedAt`, `sha256`, `size`, and `mimeType`; `albumId` is
 optional and must identify an album owned by the authenticated account. Uploads
@@ -327,8 +322,7 @@ unexpected failures into successful responses.
   entity change.
 - Do not use `drop-and-create` as a production migration strategy.
 
-The account entity and current migrations use the `account` table. Preserve
-this table name unless a migration is planned.
+The current account table is named `account`. Preserve this explicit table name unless a migration is planned.
 
 ## Testing conventions
 

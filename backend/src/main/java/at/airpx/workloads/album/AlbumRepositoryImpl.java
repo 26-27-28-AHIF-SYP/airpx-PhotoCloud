@@ -91,6 +91,50 @@ public class AlbumRepositoryImpl implements AlbumRepository {
     }
 
     @Override
+    public List<Long> findPictureIdsByAlbumIdAndOwner(long albumId, long ownerId) {
+        return entityManager
+                .createQuery(
+                        "select picture.id from Album album join album.pictures picture "
+                                + "where album.id = :albumId and album.owner.id = :ownerId "
+                                + "and picture.owner.id = :ownerId",
+                        Long.class)
+                .setParameter("albumId", albumId)
+                .setParameter("ownerId", ownerId)
+                .getResultList();
+    }
+
+    @Override
+    @Transactional
+    public boolean movePicturesAndDeleteOwned(long albumId, long targetAlbumId, long ownerId) {
+        Album source = findByIdAndOwner(albumId, ownerId).orElse(null);
+        Album target = findByIdAndOwner(targetAlbumId, ownerId).orElse(null);
+        if (source == null || target == null || source.getId().equals(target.getId())) return false;
+
+        entityManager
+                .createNativeQuery("""
+                        INSERT INTO album_pictures (album_id, picture_id)
+                        SELECT :targetAlbumId, picture_id
+                        FROM album_pictures
+                        WHERE album_id = :sourceAlbumId
+                        ON CONFLICT DO NOTHING
+                        """)
+                .setParameter("targetAlbumId", targetAlbumId)
+                .setParameter("sourceAlbumId", albumId)
+                .executeUpdate();
+        delete(source);
+        return true;
+    }
+
+    @Override
+    @Transactional
+    public boolean deleteOwned(long albumId, long ownerId) {
+        Album album = findByIdAndOwner(albumId, ownerId).orElse(null);
+        if (album == null) return false;
+        delete(album);
+        return true;
+    }
+
+    @Override
     @Transactional
     public void delete(Album album) {
         entityManager

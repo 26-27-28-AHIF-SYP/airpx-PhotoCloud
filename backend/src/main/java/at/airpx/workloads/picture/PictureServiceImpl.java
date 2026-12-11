@@ -1,5 +1,6 @@
 package at.airpx.workloads.picture;
 
+import at.airpx.model.picture.PictureAlbumOperation;
 import at.airpx.model.picture.PictureDTO;
 import at.airpx.workloads.account.AccountRepository;
 import at.airpx.workloads.album.Album;
@@ -12,6 +13,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -171,6 +173,94 @@ public class PictureServiceImpl implements PictureService {
                 .map(picture -> new PictureFile(storagePath(picture.getStorageName()), picture.getMimeType()))
                 .filter(file -> Files.isRegularFile(file.path()));
     }
+
+    @Transactional
+    @Override
+    public boolean delete(long accountId, long pictureId) {
+        if (pictures.findByIdAndOwner(pictureId, accountId).isEmpty()) return false;
+        deleteOwned(accountId, List.of(pictureId));
+        return true;
+    }
+
+    @Transactional
+    @Override
+    public Optional<PictureDTO> updateAlbumMembership(
+            long accountId, long pictureId, Long albumId, PictureAlbumOperation operation) {
+        Picture picture = pictures.findByIdAndOwner(pictureId, accountId).orElse(null);
+        if (picture == null) return Optional.empty();
+
+        Album targetAlbum = albumId == null
+                ? null
+                : albums.findByIdAndOwner(albumId, accountId)
+                        .orElseThrow(() -> new IllegalArgumentException("album is not owned by this account"));
+        if (operation == PictureAlbumOperation.COPY && targetAlbum == null) {
+            throw new IllegalArgumentException("copy requires a target album");
+        }
+
+        if (operation == PictureAlbumOperation.MOVE) {
+            for (Album album : List.copyOf(picture.getAlbums())) {
+                if (album.getOwner().getId() == accountId) album.removePicture(picture);
+            }
+        }
+        if (targetAlbum != null) targetAlbum.addPicture(picture);
+        return Optional.of(mapper.toDTO(picture));
+    }
+
+    @Transactional
+    @Override
+    public void deleteOwned(long accountId, List<Long> pictureIds) {
+        List<Picture> ownedPictures = pictures.findByIdsAndOwner(pictureIds, accountId);
+        if (ownedPictures.isEmpty()) return;
+
+        List<StagedPictureFile> stagedFiles = stageFiles(ownedPictures);
+        try {
+            pictures.deleteAllOwned(ownedPictures.stream().map(Picture::getId).toList(), accountId);
+        } catch (RuntimeException exception) {
+            restoreFiles(stagedFiles, exception);
+            throw exception;
+        }
+        removeStagedFiles(stagedFiles);
+    }
+
+    private List<StagedPictureFile> stageFiles(List<Picture> picturesToDelete) {
+        List<StagedPictureFile> stagedFiles = new java.util.ArrayList<>();
+        for (Picture picture : picturesToDelete) {
+            Path original = storagePath(picture.getStorageName());
+            Path staged = original.resolveSibling(original.getFileName() + ".deleting-" + UUID.randomUUID());
+            try {
+                Files.move(original, staged);
+                stagedFiles.add(new StagedPictureFile(original, staged));
+            } catch (NoSuchFileException ignored) {
+                // Remove the database row even if its stored file is already missing.
+            } catch (IOException exception) {
+                restoreFiles(stagedFiles, exception);
+                throw new UncheckedIOException("could not stage picture files for deletion", exception);
+            }
+        }
+        return stagedFiles;
+    }
+
+    private static void restoreFiles(List<StagedPictureFile> stagedFiles, Exception failure) {
+        for (StagedPictureFile stagedFile : stagedFiles) {
+            try {
+                Files.move(stagedFile.staged(), stagedFile.original());
+            } catch (IOException restoreFailure) {
+                failure.addSuppressed(restoreFailure);
+            }
+        }
+    }
+
+    private static void removeStagedFiles(List<StagedPictureFile> stagedFiles) {
+        for (StagedPictureFile stagedFile : stagedFiles) {
+            try {
+                Files.deleteIfExists(stagedFile.staged());
+            } catch (IOException exception) {
+                throw new UncheckedIOException("picture metadata was deleted but file cleanup failed", exception);
+            }
+        }
+    }
+
+    private record StagedPictureFile(Path original, Path staged) {}
 
     private static boolean isOwnedBy(Picture picture, long accountId) {
         return picture.getOwner().getId() == accountId;

@@ -68,18 +68,13 @@ public class AlbumResource {
             @PathParam("albumId") long albumId,
             @QueryParam("moveToAlbumId") Long moveToAlbumId,
             @Context SecurityContext security) {
-        if (moveToAlbumId != null) {
-            try {
-                return albumService.deleteAlbum(accountId(security), albumId, moveToAlbumId)
-                        ? Response.noContent().build()
-                        : error(Response.Status.NOT_FOUND, "album not found");
-            } catch (IllegalArgumentException exception) {
-                return error(Response.Status.BAD_REQUEST, exception.getMessage());
-            }
-        }
         try {
-            albumService.delete(accountId(security), albumId);
-            return Response.noContent().build();
+            return albumService.deleteAlbum(accountId(security), albumId, moveToAlbumId)
+                    ? Response.noContent().build()
+                    : error(Response.Status.NOT_FOUND, "album not found");
+        } catch (IllegalArgumentException exception) {
+            return error(Response.Status.BAD_REQUEST, exception.getMessage());
+        }
         } catch (AlbumNotFoundException exception) {
             return error(Response.Status.NOT_FOUND, "album not found");
         }

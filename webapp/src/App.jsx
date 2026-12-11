@@ -14,7 +14,7 @@ import { UtilityPage, pageTitles } from "./features/account/UtilityPage.jsx";
 import { ApiError, createPhotoCloudApi } from "./services/photoCloudApi.js";
 import { getAlbumName, NO_ALBUM_TARGET } from "./utils/albumUtils.js";
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.trim() ?? "";
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.trim() || "/api";
 const API_SESSION_KEY = "airpx-photo-cloud-session";
 
 function readApiSession() {

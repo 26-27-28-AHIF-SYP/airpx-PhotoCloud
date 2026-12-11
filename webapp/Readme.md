@@ -1,9 +1,9 @@
 # AirPx PhotoCloud
 
 Responsive React/Vite client for registering, signing in, and viewing, uploading,
-and downloading the authenticated user's photos. Bearer tokens stay in memory and
-are discarded on logout, page refresh, or an API `401` response. The client does
-not persist or log private photo data.
+and downloading the authenticated user's photos. Bearer tokens are kept in
+`sessionStorage` for the browser tab and are discarded on logout, expiry, or an API
+`401` response. The client does not persist or log private photo data.
 
 ## Public pages
 

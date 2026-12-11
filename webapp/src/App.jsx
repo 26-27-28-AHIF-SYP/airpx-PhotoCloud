@@ -2,7 +2,8 @@ import HomePage from "./home/HomePage.jsx";
 import RegisterPage from "./home/RegisterPage.jsx";
 import GettingStartedPage from "./home/GettingStartedPage.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { clearAccessToken, downloadPicture, findMissingHashes, listAlbums, listPictures, loadPicture, login, setUnauthorizedHandler, uploadPicture } from "./api/client.js";
+import { clearAccessToken, changeAdminUserRole, createAdminUser, deleteAdminUser, downloadPicture, findMissingHashes, listAdminUsers, listAlbums, listPictures, loadPicture, login, register, setUnauthorizedHandler, uploadPicture } from "./api/client.js";
+import { AdminDashboard } from "./features/admin/AdminDashboard.jsx";
 
 const iconPaths = {
   home: "M3 10.5 12 3l9 7.5M5.5 9v11h13V9M9 20v-6h6v6",
@@ -75,38 +76,6 @@ const utilityActions = [
   { label: "Geräte & Sync", icon: "devices" },
   { label: "Einstellungen", icon: "settings" },
   { label: "Hilfe & Support", icon: "help" },
-];
-
-const adminMetrics = [
-  { label: "Beispiel-Jobs", value: "2", change: "Demo: Upload · Sync", icon: "upload" },
-  { label: "Beispiel-Nutzer", value: "8", change: "Demo: 6 aktiv · 2 offline", icon: "shared" },
-  { label: "Beispiel-Freigaben", value: "3", change: "Keine echten Links", icon: "albums" },
-  { label: "Beispielstatus", value: "Demo", change: "Keine Live-Messung", icon: "devices" },
-];
-
-const adminUsers = [
-  { initials: "AK", name: "Anna Keller", email: "anna.keller@example.at", lastSeen: "Jetzt", status: "Online", color: "coral" },
-  { initials: "LM", name: "Lukas Mayer", email: "lukas.mayer@example.at", lastSeen: "vor 4 Min.", status: "Synchronisiert", color: "amber" },
-  { initials: "MS", name: "Mia Schneider", email: "mia.schneider@example.at", lastSeen: "vor 26 Min.", status: "Online", color: "sage" },
-  { initials: "TB", name: "Tom Berger", email: "tom.berger@example.at", lastSeen: "gestern", status: "Offline", color: "plum" },
-];
-
-const adminJobs = [
-  { id: "upload-anna", user: "Anna Keller", detail: "Lädt 186 Bilder hoch · Familienurlaub", amount: "1,2 GB", progress: 68, icon: "upload", color: "coral" },
-  { id: "sync-lukas", user: "Lukas Mayer", detail: "Synchronisiert 248 Fotos", amount: "324 MB", progress: 42, icon: "devices", color: "amber" },
-];
-
-const adminShareLinks = [
-  { album: "Familienurlaub", owner: "Anna Keller", access: "Link · Passwort", views: "12 Aufrufe", status: "Aktiv" },
-  { album: "Sommer in Tirol", owner: "Mia Schneider", access: "Freunde", views: "8 Aufrufe", status: "Aktiv" },
-  { album: "Wochenendtrip", owner: "Lukas Mayer", access: "Link", views: "3 Aufrufe", status: "Aktiv" },
-];
-
-const adminResources = [
-  { label: "Prozessor", detail: "4 Kerne", value: "34 %", percent: 34, color: "cpu" },
-  { label: "Arbeitsspeicher", detail: "10,9 von 16 GB", value: "68 %", percent: 68, color: "memory" },
-  { label: "Speicherplatz", detail: "2,4 von 4 TB", value: "60 %", percent: 60, color: "disk" },
-  { label: "Netzwerk", detail: "Upload / Download", value: "42 / 128 Mb/s", percent: 47, color: "network" },
 ];
 
 function getAlbumName(albumId, albums) {
@@ -225,11 +194,20 @@ function App() {
   const [photoTotal, setPhotoTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [userRole, setUserRole] = useState(null);
+  const [adminUsers, setAdminUsers] = useState([]);
+  const [adminUsersStatus, setAdminUsersStatus] = useState("idle");
+  const [adminUsersError, setAdminUsersError] = useState("");
+  const [adminActionError, setAdminActionError] = useState("");
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [authMode, setAuthMode] = useState("login");
+  const [registerUsername, setRegisterUsername] = useState("");
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
+  const [registerPasswordConfirmation, setRegisterPasswordConfirmation] = useState("");
   const [loginError, setLoginError] = useState("");
+  const [authMessage, setAuthMessage] = useState("");
   const [libraryError, setLibraryError] = useState("");
   const [search, setSearch] = useState("");
   const [activeView, setActiveView] = useState("overview");
@@ -248,6 +226,9 @@ function App() {
       setPhotos([]);
       setAlbums([]);
       setIsAdmin(false);
+      setUserRole(null);
+      setAdminUsers([]);
+      setAdminUsersStatus("idle");
       setUploadItems([]);
       setSelectedPhoto(null);
       setPhotoTotal(0);
@@ -301,9 +282,11 @@ function App() {
     event.preventDefault();
     setIsLoading(true);
     setLoginError("");
+    setAuthMessage("");
 
     try {
-      await login(loginEmail, loginPassword);
+      const session = await login(loginEmail, loginPassword);
+      setUserRole(session.role);
       setIsAdmin(false);
       setIsAuthenticated(true);
       setLoginPassword("");
@@ -320,6 +303,40 @@ function App() {
     }
   };
 
+  const handleRegister = async (event) => {
+    event.preventDefault();
+    setIsLoading(true);
+    setLoginError("");
+    setAuthMessage("");
+
+    if (loginPassword !== registerPasswordConfirmation) {
+      setLoginError("Die Passwörter stimmen nicht überein.");
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      await register(registerUsername, loginEmail, loginPassword);
+      setAuthMode("login");
+      setRegisterUsername("");
+      setRegisterPasswordConfirmation("");
+      setLoginPassword("");
+      setAuthMessage("Konto erstellt. Du kannst dich jetzt anmelden.");
+    } catch (error) {
+      setLoginError(error.message || "Registrierung fehlgeschlagen.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const switchAuthMode = (mode) => {
+    setAuthMode(mode);
+    setLoginError("");
+    setAuthMessage("");
+    setLoginPassword("");
+    setRegisterPasswordConfirmation("");
+  };
+
   const refreshLibrary = async () => {
     setLibraryError("");
     const [result, nextAlbums] = await Promise.all([listPictures(1), listAlbums()]);
@@ -327,6 +344,50 @@ function App() {
     setPhotoTotal(result.total);
     setPage(1);
     setAlbums(nextAlbums.map((album) => ({ ...album, id: String(album.id) })));
+  };
+
+  const refreshAdminUsers = async () => {
+    setAdminUsersStatus("loading");
+    setAdminUsersError("");
+    try {
+      setAdminUsers(await listAdminUsers());
+      setAdminUsersStatus("loaded");
+    } catch (error) {
+      setAdminUsersStatus("error");
+      setAdminUsersError(error.message || "Nutzer konnten nicht geladen werden.");
+    }
+  };
+
+  const handleCreateAdminUser = async (user) => {
+    setAdminActionError("");
+    try {
+      await createAdminUser(user);
+      await refreshAdminUsers();
+      return true;
+    } catch (error) {
+      setAdminActionError(error.message || "Nutzerkonto konnte nicht angelegt werden.");
+      return false;
+    }
+  };
+
+  const handleChangeAdminUserRole = async (userId, role) => {
+    setAdminActionError("");
+    try {
+      await changeAdminUserRole(userId, role);
+      await refreshAdminUsers();
+    } catch (error) {
+      setAdminActionError(error.message || "Nutzerrolle konnte nicht geändert werden.");
+    }
+  };
+
+  const handleDeleteAdminUser = async (userId) => {
+    setAdminActionError("");
+    try {
+      await deleteAdminUser(userId);
+      await refreshAdminUsers();
+    } catch (error) {
+      setAdminActionError(error.message || "Nutzerkonto konnte nicht gelöscht werden.");
+    }
   };
 
   const loadMorePhotos = async () => {
@@ -344,13 +405,20 @@ function App() {
     clearAccessToken();
     setIsAuthenticated(false);
     setIsAdmin(false);
+    setUserRole(null);
+    setAdminUsers([]);
+    setAdminUsersStatus("idle");
+    setAdminUsersError("");
+    setAdminActionError("");
     setPhotos([]);
     setAlbums([]);
     setPhotoTotal(0);
     setUploadItems([]);
     setSelectedPhoto(null);
     setLoginPassword("");
+    setRegisterPasswordConfirmation("");
     setLoginError("");
+    setAuthMessage("");
     setLibraryError("");
   };
 
@@ -436,38 +504,88 @@ function App() {
   const recentPhotos = photos.slice(0, 4);
 
   if (!isAuthenticated) {
-    if (window.location.pathname === "/login") return (
-      <main className="public-home login-page">
-        <header><a className="public-logo" href="/">airpx<span>cloud</span></a><a href="/register">Registrieren</a></header>
-        <form aria-labelledby="login-title" className="login-card setup-card" onSubmit={handleLogin}>
-          <span className="login-brand">airpx<span>cloud</span></span>
-          <h1 id="login-title">Bei PhotoCloud anmelden</h1>
-          <p>Melde dich mit deinem PhotoCloud-Konto an, um deine Fotos zu sehen.</p>
-          <label htmlFor="login-email">E-Mail</label>
-          <input
-            autoComplete="username"
-            id="login-email"
-            onChange={(event) => setLoginEmail(event.target.value)}
-            required
-            type="email"
-            value={loginEmail}
-          />
-          <label htmlFor="login-password">Passwort</label>
-          <input
-            autoComplete="current-password"
-            id="login-password"
-            onChange={(event) => setLoginPassword(event.target.value)}
-            required
-            type="password"
-            value={loginPassword}
-          />
-          {loginError && <p className="login-error" role="alert">{loginError}</p>}
-          <button className="login-submit" disabled={isLoading} type="submit">
-            {isLoading ? "Anmeldung läuft …" : "Anmelden"}
-          </button>
-        </form>
-      </main>
-    );
+    if (window.location.pathname === "/login") {
+      const isRegistering = authMode === "register";
+
+      return (
+        <main className="public-home login-page">
+          <header><a className="public-logo" href="/">airpx<span>cloud</span></a><a href="/register">Registrieren</a></header>
+          <form
+            aria-labelledby="login-title"
+            className="login-card setup-card"
+            onSubmit={isRegistering ? handleRegister : handleLogin}
+          >
+            <span className="login-brand">airpx<span>cloud</span></span>
+            <h1 id="login-title">{isRegistering ? "Konto erstellen" : "Bei PhotoCloud anmelden"}</h1>
+            <p>
+              {isRegistering
+                ? "Erstelle dein PhotoCloud-Konto, um deine Fotos sicher zu verwalten."
+                : "Melde dich mit deinem PhotoCloud-Konto an, um deine Fotos zu sehen."}
+            </p>
+            {isRegistering && (
+              <>
+                <label htmlFor="register-username">Benutzername</label>
+                <input
+                  autoComplete="username"
+                  id="register-username"
+                  onChange={(event) => setRegisterUsername(event.target.value)}
+                  required
+                  type="text"
+                  value={registerUsername}
+                />
+              </>
+            )}
+            <label htmlFor="login-email">E-Mail</label>
+            <input
+              autoComplete="username"
+              id="login-email"
+              onChange={(event) => setLoginEmail(event.target.value)}
+              required
+              type="email"
+              value={loginEmail}
+            />
+            <label htmlFor="login-password">Passwort</label>
+            <input
+              autoComplete={isRegistering ? "new-password" : "current-password"}
+              id="login-password"
+              minLength={isRegistering ? 8 : undefined}
+              onChange={(event) => setLoginPassword(event.target.value)}
+              required
+              type="password"
+              value={loginPassword}
+            />
+            {isRegistering && (
+              <>
+                <label htmlFor="register-password-confirmation">Passwort wiederholen</label>
+                <input
+                  autoComplete="new-password"
+                  id="register-password-confirmation"
+                  minLength={8}
+                  onChange={(event) => setRegisterPasswordConfirmation(event.target.value)}
+                  required
+                  type="password"
+                  value={registerPasswordConfirmation}
+                />
+              </>
+            )}
+            {authMessage && <p className="login-message" role="status">{authMessage}</p>}
+            {loginError && <p className="login-error" role="alert">{loginError}</p>}
+            <button className="login-submit" disabled={isLoading} type="submit">
+              {isLoading
+                ? (isRegistering ? "Konto wird erstellt …" : "Anmeldung läuft …")
+                : (isRegistering ? "Registrieren" : "Anmelden")}
+            </button>
+            <button
+              className="login-switch"
+              onClick={() => switchAuthMode(isRegistering ? "login" : "register")}
+              type="button"
+            >
+              {isRegistering ? "Du hast bereits ein Konto? Anmelden" : "Noch kein Konto? Registrieren"}
+            </button>
+          </form>
+        </main>
+      );
+    }
     if (window.location.pathname === "/register") return <RegisterPage loginPath="/login" />;
     if (window.location.pathname.replace(/\/$/, "") === "/getstarted") return <GettingStartedPage />;
     return <HomePage loginPath="/login" registerPath="/register" gettingStartedPath="/getstarted/" />;
@@ -582,7 +700,7 @@ function App() {
                 />
               </label>
             )}
-            <div aria-label="Nutzer- oder Admin-Demoansicht wechseln" className="role-switch" role="group">
+            {userRole === "ADMIN" && <div aria-label="Ansicht wechseln" className="role-switch" role="group">
               <button
                 aria-pressed={!isAdmin}
                 className={!isAdmin ? "selected" : ""}
@@ -594,12 +712,15 @@ function App() {
               <button
                 aria-pressed={isAdmin}
                 className={isAdmin ? "selected" : ""}
-                onClick={() => setIsAdmin(true)}
+                onClick={() => {
+                  setIsAdmin(true);
+                  void refreshAdminUsers();
+                }}
                 type="button"
               >
                 Admin
               </button>
-            </div>
+            </div>}
           </div>
         </header>
 
@@ -620,153 +741,16 @@ function App() {
         {isLoading && <p aria-live="polite" className="photo-loading">Fotos werden geladen …</p>}
 
         {isAdmin ? (
-          <section aria-label="Admin-Übersicht" className="admin-content">
-            <div className="admin-demo-banner" role="note">
-              <strong>Demo / Mockdaten</strong>
-              <span>Diese Vorschau ist nicht mit einem Admin-Backend verbunden. Nutzer, Jobs, Freigaben und Kennzahlen sind Beispieldaten.</span>
-            </div>
-            <div className="admin-welcome">
-              <div>
-                <p>ADMINISTRATIONS-VORSCHAU</p>
-                <h2>Beispiel-Dashboard</h2>
-                <span>Illustrative Inhalte, keine Live-Systemdaten.</span>
-              </div>
-              <span className="admin-demo-pill">Demo-Daten</span>
-            </div>
-
-            <div className="admin-metrics">
-              {adminMetrics.map((metric) => (
-                <article className="admin-metric-card" key={metric.label}>
-                  <span className="admin-metric-icon">
-                    <Icon name={metric.icon} size={19} />
-                  </span>
-                  <span className="admin-metric-label">{metric.label}</span>
-                  <strong>{metric.value}</strong>
-                  <span className="admin-metric-change">{metric.change}</span>
-                </article>
-              ))}
-            </div>
-
-            <div className="admin-overview-grid">
-              <section aria-labelledby="admin-jobs-title" className="admin-panel admin-jobs-panel">
-                <div className="admin-panel-heading">
-                  <div>
-                    <h2 id="admin-jobs-title">Beispieljobs</h2>
-                    <span>Beispielhafte Uploads und Synchronisierungen</span>
-                  </div>
-                  <span className="admin-panel-count">{adminJobs.length} Beispiele</span>
-                </div>
-                <div className="admin-jobs-list">
-                  {adminJobs.map((job) => (
-                    <div className="admin-job-row" key={job.id}>
-                      <span className={`admin-job-icon ${job.color}`}>
-                        <Icon name={job.icon} size={17} />
-                      </span>
-                      <span className="admin-job-main">
-                        <span className="admin-job-heading">
-                          <strong>{job.user}</strong>
-                          <span>{job.amount}</span>
-                        </span>
-                        <span className="admin-job-detail">{job.detail}</span>
-                        <span
-                          aria-label={`${job.progress} Prozent abgeschlossen`}
-                          className="admin-job-progress"
-                          role="progressbar"
-                          aria-valuemax="100"
-                          aria-valuemin="0"
-                          aria-valuenow={job.progress}
-                        >
-                          <i className={job.color} style={{ width: `${job.progress}%` }} />
-                        </span>
-                        <span className="admin-job-percent">{job.progress}% abgeschlossen</span>
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </section>
-
-              <section aria-labelledby="admin-shares-title" className="admin-panel admin-shares-panel">
-                <div className="admin-panel-heading">
-                  <div>
-                    <h2 id="admin-shares-title">Beispiel-Share-Links</h2>
-                    <span>Beispiel-Freigaben, keine echten Links</span>
-                  </div>
-                  <span className="admin-panel-count">{adminShareLinks.length} Beispiele</span>
-                </div>
-                <div className="admin-share-list">
-                  {adminShareLinks.map((share) => (
-                    <div className="admin-share-row" key={share.album}>
-                      <span className="admin-share-icon"><Icon name="shared" size={16} /></span>
-                      <span className="admin-share-main">
-                        <strong>{share.album}</strong>
-                        <span>{share.owner} · {share.access}</span>
-                      </span>
-                      <span className="admin-share-meta">
-                        <strong>{share.views}</strong>
-                        <span><i />{share.status}</span>
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </section>
-
-              <section aria-labelledby="admin-resources-title" className="admin-panel admin-resources-panel">
-                <div className="admin-panel-heading">
-                  <div>
-                    <h2 id="admin-resources-title">Beispiel-Host-Auslastung</h2>
-                    <span>Beispielwerte, keine Messwerte</span>
-                  </div>
-                  <Icon name="devices" size={19} />
-                </div>
-                <div className="admin-resource-list">
-                  {adminResources.map((resource) => (
-                    <div className="admin-resource-row" key={resource.label}>
-                      <span className="admin-resource-heading">
-                        <strong>{resource.label}</strong>
-                        <span>{resource.value}</span>
-                      </span>
-                      <span className="admin-resource-detail">{resource.detail}</span>
-                      <span
-                        aria-label={`${resource.label}: ${resource.value}`}
-                        className="admin-resource-track"
-                        role="progressbar"
-                        aria-valuemax="100"
-                        aria-valuemin="0"
-                        aria-valuenow={resource.percent}
-                      >
-                        <i className={resource.color} style={{ width: `${resource.percent}%` }} />
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            </div>
-
-            <section aria-labelledby="admin-users-title" className="admin-panel admin-users-panel">
-              <div className="admin-panel-heading">
-                <div>
-                  <h2 id="admin-users-title">Beispiel-Nutzer</h2>
-                  <span>Beispielkonten, keine echten Nutzer</span>
-                </div>
-                <span className="admin-panel-count">8 Demo-Konten</span>
-              </div>
-              <div className="admin-user-list">
-                {adminUsers.map((user) => (
-                  <div className="admin-user-row" key={user.email}>
-                    <span className={`admin-user-avatar ${user.color}`}>{user.initials}</span>
-                    <span className="admin-user-details">
-                      <strong>{user.name}</strong>
-                      <span>{user.email}</span>
-                    </span>
-                    <span className="admin-user-date">{user.lastSeen}</span>
-                    <span className={`admin-user-status ${user.status === "Offline" ? "offline" : user.status === "Synchronisiert" ? "syncing" : ""}`}>
-                      {user.status}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </section>
-          </section>
+          <AdminDashboard
+            actionError={adminActionError}
+            currentUserEmail={loginEmail}
+            onChangeUserRole={handleChangeAdminUserRole}
+            onCreateUser={handleCreateAdminUser}
+            onDeleteUser={handleDeleteAdminUser}
+            users={adminUsers}
+            usersStatus={adminUsersStatus}
+            usersError={adminUsersError}
+          />
         ) : activeView === "shared" && !selectedAlbum && !search.trim() ? (
           <section aria-labelledby="all-shared-albums-title" className="shared-library">
             <div className="shared-library-heading">
@@ -857,7 +841,7 @@ function App() {
           </div>
           <div className="profile-info">
             <h2>{loginEmail.split("@")[0]}</h2>
-            <span>{isAdmin ? "Admin-Demo" : loginEmail}</span>
+            <span>{isAdmin ? "Administrator" : loginEmail}</span>
           </div>
         </section>
 
@@ -873,7 +857,7 @@ function App() {
 
         {isAdmin ? (
           <section aria-label="Systemstatus" className="admin-status-card">
-            <span><strong>Demo / Mockdaten</strong><small>Kein echter Systemstatus</small></span>
+            <span><strong>Nutzerverwaltung</strong><small>Systemkennzahlen sind nicht verfügbar.</small></span>
           </section>
         ) : <section className="utility-section">
           <h2>Weitere Optionen</h2>

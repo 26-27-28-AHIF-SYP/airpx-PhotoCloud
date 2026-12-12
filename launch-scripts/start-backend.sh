@@ -11,18 +11,26 @@ FOLLOW_LOGS=false
 
 usage() {
   cat <<'USAGE'
-Usage: ./launch-scripts/start-backend.sh [--docker | --dev] [--no-build] [--logs] [-h|--help]
+Usage: ./launch-scripts/start-backend.sh [--docker | --dev] [OPTIONS]
 
 Start the airpx PhotoCloud backend (PostgreSQL + Quarkus REST API).
 
 Modes:
-  --docker    Start PostgreSQL and backend containers via Docker Compose (default non-interactive)
-  --dev       Start Quarkus locally with './mvnw quarkus:dev' (uses Dev Services PostgreSQL)
+  --docker                 Start PostgreSQL and backend containers via Docker Compose (default non-interactive)
+  --dev                    Start Quarkus locally with './mvnw quarkus:dev' (uses Dev Services PostgreSQL)
 
-Options:
-  --no-build  Skip rebuilding the Docker image (Docker mode only)
-  --logs      Follow backend container logs after startup (Docker mode only)
-  -h, --help  Show this help message
+Startup variable options:
+  --env-file PATH          Use a custom backend .env file (default: backend/.env)
+  --port, --backend-port N Override backend API port (Docker APP_PORT / Quarkus HTTP port)
+  --cors-origins LIST      Override allowed CORS origins (comma-separated)
+  --bootstrap-user USER    Override AUTH_BOOTSTRAP_USERNAME on startup
+  --bootstrap-email EMAIL  Override AUTH_BOOTSTRAP_EMAIL on startup
+                           (set AUTH_BOOTSTRAP_PASSWORD via env var or backend/.env to avoid shell history)
+
+Other options:
+  --no-build               Skip rebuilding the Docker image (Docker mode only)
+  --logs                   Follow backend container logs after startup (Docker mode only)
+  -h, --help               Show this help message
 USAGE
 }
 
@@ -30,6 +38,41 @@ while (($#)); do
   case "$1" in
     --docker) MODE="docker"; shift ;;
     --dev) MODE="dev"; shift ;;
+    --env-file)
+      (($# >= 2)) || { err "Option --env-file requires a file path."; usage >&2; exit 2; }
+      AIRPX_ENV_FILE="$2"
+      shift 2
+      ;;
+    --env-file=*) AIRPX_ENV_FILE="${1#*=}"; shift ;;
+    --port|--backend-port)
+      (($# >= 2)) || { err "Option $1 requires a port number."; usage >&2; exit 2; }
+      validate_port "$2" "backend port"
+      AIRPX_BACKEND_PORT_OVERRIDE="$2"
+      shift 2
+      ;;
+    --port=*|--backend-port=*)
+      validate_port "${1#*=}" "backend port"
+      AIRPX_BACKEND_PORT_OVERRIDE="${1#*=}"
+      shift
+      ;;
+    --cors-origins)
+      (($# >= 2)) || { err "Option --cors-origins requires a value."; usage >&2; exit 2; }
+      AIRPX_CORS_ORIGINS_OVERRIDE="$2"
+      shift 2
+      ;;
+    --cors-origins=*) AIRPX_CORS_ORIGINS_OVERRIDE="${1#*=}"; shift ;;
+    --bootstrap-user)
+      (($# >= 2)) || { err "Option --bootstrap-user requires a value."; usage >&2; exit 2; }
+      AIRPX_BOOTSTRAP_USER="$2"
+      shift 2
+      ;;
+    --bootstrap-user=*) AIRPX_BOOTSTRAP_USER="${1#*=}"; shift ;;
+    --bootstrap-email)
+      (($# >= 2)) || { err "Option --bootstrap-email requires a value."; usage >&2; exit 2; }
+      AIRPX_BOOTSTRAP_EMAIL="$2"
+      shift 2
+      ;;
+    --bootstrap-email=*) AIRPX_BOOTSTRAP_EMAIL="${1#*=}"; shift ;;
     --no-build) BUILD=false; shift ;;
     --logs) FOLLOW_LOGS=true; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -127,21 +170,25 @@ start_backend_dev() {
     die "Maven wrapper is missing or not executable: $AIRPX_BACKEND_DIR/mvnw"
   fi
 
-  if local_api_health_ok 8080 2; then
-    ok "Backend API is already running and healthy at http://localhost:8080/api."
+  local dev_port
+  dev_port="$(get_dev_backend_port)"
+
+  if local_api_health_ok "$dev_port" 2; then
+    ok "Backend API is already running and healthy at http://localhost:${dev_port}/api."
     info "Stop it first with ./launch-scripts/stop.sh if you want to restart it in local dev mode."
     exit 0
   fi
 
-  ensure_port_free 8080 "Quarkus dev backend"
+  ensure_port_free "$dev_port" "Quarkus dev backend"
 
-  info "Starting Quarkus backend in local dev mode (http://localhost:8080/api)..."
+  build_quarkus_dev_args
+  info "Starting Quarkus backend in local dev mode (http://localhost:${dev_port}/api)..."
   info "Quarkus Dev Services will start an ephemeral PostgreSQL container automatically."
   info "Press Ctrl+C to stop."
 
   cd "$AIRPX_BACKEND_DIR"
   local rc=0
-  ./mvnw quarkus:dev || rc=$?
+  ./mvnw quarkus:dev ${QUARKUS_DEV_ARGS[@]+"${QUARKUS_DEV_ARGS[@]}"} || rc=$?
   if ((rc == 0 || rc == 130 || rc == 143)); then
     info "Quarkus dev backend stopped."
     return 0

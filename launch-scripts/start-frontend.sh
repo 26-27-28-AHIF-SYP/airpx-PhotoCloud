@@ -12,19 +12,24 @@ FOLLOW_LOGS=false
 
 usage() {
   cat <<'USAGE'
-Usage: ./launch-scripts/start-frontend.sh [--dev | --docker] [--install] [--no-build] [--logs] [-h|--help]
+Usage: ./launch-scripts/start-frontend.sh [--dev | --docker] [OPTIONS]
 
 Start the airpx PhotoCloud web frontend (React/Vite).
 
 Modes:
-  --dev       Start the local Vite dev server on http://localhost:5173 (default non-interactive)
-  --docker    Start the Nginx web container (and backend dependencies) via Docker Compose on http://127.0.0.1:8081
+  --dev                     Start the local Vite dev server on http://localhost:5173 (default non-interactive)
+  --docker                  Start the Nginx web container (and backend dependencies) via Docker Compose on http://127.0.0.1:8081
 
-Options:
-  --install   Force running 'npm ci' before starting Vite (dev mode only)
-  --no-build  Skip rebuilding the Docker image (Docker mode only)
-  --logs      Follow web container logs after startup (Docker mode only)
-  -h, --help  Show this help message
+Startup variable options:
+  --port, --frontend-port N Override local Vite dev server port (default: 5173)
+  --api-url URL             Override VITE_API_BASE_URL for the web app (default: /api)
+  --env-file PATH           Use a custom backend .env file (Docker mode only)
+
+Other options:
+  --install                 Force running 'npm ci' before starting Vite (dev mode only)
+  --no-build                Skip rebuilding the Docker image (Docker mode only)
+  --logs                    Follow web container logs after startup (Docker mode only)
+  -h, --help                Show this help message
 USAGE
 }
 
@@ -32,6 +37,29 @@ while (($#)); do
   case "$1" in
     --dev) MODE="dev"; shift ;;
     --docker) MODE="docker"; shift ;;
+    --port|--frontend-port)
+      (($# >= 2)) || { err "Option $1 requires a port number."; usage >&2; exit 2; }
+      validate_port "$2" "frontend port"
+      AIRPX_DEV_WEB_PORT="$2"
+      shift 2
+      ;;
+    --port=*|--frontend-port=*)
+      validate_port "${1#*=}" "frontend port"
+      AIRPX_DEV_WEB_PORT="${1#*=}"
+      shift
+      ;;
+    --api-url)
+      (($# >= 2)) || { err "Option --api-url requires a URL."; usage >&2; exit 2; }
+      AIRPX_API_BASE_URL="$2"
+      shift 2
+      ;;
+    --api-url=*) AIRPX_API_BASE_URL="${1#*=}"; shift ;;
+    --env-file)
+      (($# >= 2)) || { err "Option --env-file requires a file path."; usage >&2; exit 2; }
+      AIRPX_ENV_FILE="$2"
+      shift 2
+      ;;
+    --env-file=*) AIRPX_ENV_FILE="${1#*=}"; shift ;;
     --install) FORCE_INSTALL=true; shift ;;
     --no-build) BUILD=false; shift ;;
     --logs) FOLLOW_LOGS=true; shift ;;
@@ -91,15 +119,24 @@ start_frontend_dev() {
 
   ensure_port_free "$AIRPX_DEV_WEB_PORT" "Vite dev server"
 
-  if ! local_api_health_ok 8080 2; then
-    warn "Backend API is not responding at http://localhost:8080/api."
-    warn "Vite proxies /api requests there — start the backend with ./launch-scripts/start-backend.sh if login/photos are needed."
+  local backend_port
+  backend_port="$(get_app_port)"
+  if [[ -z "${AIRPX_API_BASE_URL:-}" ]] && ! local_api_health_ok "$backend_port" 2; then
+    warn "Backend API is not responding at http://localhost:${backend_port}/api."
+    warn "Vite proxies /api requests to http://localhost:8080 — start the backend with ./launch-scripts/start-backend.sh or pass --api-url."
   fi
 
   info "Starting Vite dev server at http://localhost:${AIRPX_DEV_WEB_PORT}..."
+  if [[ -n "${AIRPX_API_BASE_URL:-}" ]]; then
+    info "Using custom VITE_API_BASE_URL=$AIRPX_API_BASE_URL"
+  fi
   info "Press Ctrl+C to stop."
   local rc=0
-  npm run dev -- --port "$AIRPX_DEV_WEB_PORT" || rc=$?
+  if [[ -n "${AIRPX_API_BASE_URL:-}" ]]; then
+    VITE_API_BASE_URL="$AIRPX_API_BASE_URL" npm run dev -- --port "$AIRPX_DEV_WEB_PORT" || rc=$?
+  else
+    npm run dev -- --port "$AIRPX_DEV_WEB_PORT" || rc=$?
+  fi
   if ((rc == 0 || rc == 130 || rc == 143)); then
     info "Vite dev server stopped."
     return 0

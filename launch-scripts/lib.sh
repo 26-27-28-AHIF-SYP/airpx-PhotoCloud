@@ -11,11 +11,17 @@ AIRPX_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 AIRPX_REPO_ROOT="$(cd "$AIRPX_LIB_DIR/.." && pwd -P)"
 AIRPX_BACKEND_DIR="$AIRPX_REPO_ROOT/backend"
 AIRPX_WEBAPP_DIR="$AIRPX_REPO_ROOT/webapp"
-AIRPX_ENV_FILE="$AIRPX_BACKEND_DIR/.env"
+AIRPX_ENV_FILE="${AIRPX_ENV_FILE:-$AIRPX_BACKEND_DIR/.env}"
 AIRPX_ENV_EXAMPLE="$AIRPX_BACKEND_DIR/.env.example"
 AIRPX_COMPOSE_FILE="$AIRPX_BACKEND_DIR/docker-compose.yml"
 AIRPX_WEB_PORT="8081"
-AIRPX_DEV_WEB_PORT="${VITE_PORT:-5173}"
+AIRPX_DEV_WEB_PORT="${AIRPX_DEV_WEB_PORT:-${VITE_PORT:-5173}}"
+AIRPX_BACKEND_PORT_OVERRIDE="${AIRPX_BACKEND_PORT_OVERRIDE:-}"
+AIRPX_API_BASE_URL="${AIRPX_API_BASE_URL:-${VITE_API_BASE_URL:-}}"
+AIRPX_CORS_ORIGINS_OVERRIDE="${AIRPX_CORS_ORIGINS_OVERRIDE:-}"
+AIRPX_BOOTSTRAP_USER="${AIRPX_BOOTSTRAP_USER:-}"
+AIRPX_BOOTSTRAP_EMAIL="${AIRPX_BOOTSTRAP_EMAIL:-}"
+AIRPX_BOOTSTRAP_PASSWORD="${AIRPX_BOOTSTRAP_PASSWORD:-}"
 _AIRPX_TMP_BASE="${TMPDIR:-/tmp}"
 _AIRPX_TMP_BASE="${_AIRPX_TMP_BASE%/}"
 AIRPX_RUN_DIR="${_AIRPX_TMP_BASE}/airpx-photocloud-$(id -u)"
@@ -128,12 +134,33 @@ read_env_value() {
   printf '%s' "$value"
 }
 
+validate_port() {
+  local port="$1"
+  local label="${2:-port}"
+  if ! [[ "$port" =~ ^[1-9][0-9]*$ ]] || ((port > 65535)); then
+    err "Invalid $label: '$port'. Expected an integer between 1 and 65535."
+    exit 2
+  fi
+}
+
 get_app_port() {
+  if [[ -n "${AIRPX_BACKEND_PORT_OVERRIDE:-}" ]]; then
+    printf '%s' "$AIRPX_BACKEND_PORT_OVERRIDE"
+    return 0
+  fi
   local port=""
   if [[ -f "$AIRPX_ENV_FILE" ]]; then
     port="$(read_env_value "$AIRPX_ENV_FILE" "APP_PORT" || true)"
   fi
   printf '%s' "${port:-8080}"
+}
+
+get_dev_backend_port() {
+  if [[ -n "${AIRPX_BACKEND_PORT_OVERRIDE:-}" ]]; then
+    printf '%s' "$AIRPX_BACKEND_PORT_OVERRIDE"
+  else
+    printf '8080'
+  fi
 }
 
 generate_local_secret() {
@@ -289,7 +316,52 @@ ensure_port_free() {
 }
 
 compose_cmd() {
-  docker compose --env-file "$AIRPX_ENV_FILE" -f "$AIRPX_COMPOSE_FILE" "$@"
+  local env_overrides=()
+  if [[ -n "${AIRPX_BACKEND_PORT_OVERRIDE:-}" ]]; then
+    env_overrides+=("APP_PORT=$AIRPX_BACKEND_PORT_OVERRIDE")
+  fi
+  if [[ -n "${AIRPX_CORS_ORIGINS_OVERRIDE:-}" ]]; then
+    env_overrides+=("CORS_ORIGINS=$AIRPX_CORS_ORIGINS_OVERRIDE")
+  fi
+  if [[ -n "${AIRPX_BOOTSTRAP_USER:-}" ]]; then
+    env_overrides+=("AUTH_BOOTSTRAP_USERNAME=$AIRPX_BOOTSTRAP_USER")
+  fi
+  if [[ -n "${AIRPX_BOOTSTRAP_EMAIL:-}" ]]; then
+    env_overrides+=("AUTH_BOOTSTRAP_EMAIL=$AIRPX_BOOTSTRAP_EMAIL")
+  fi
+  if [[ -n "${AIRPX_BOOTSTRAP_PASSWORD:-}" ]]; then
+    env_overrides+=("AUTH_BOOTSTRAP_PASSWORD=$AIRPX_BOOTSTRAP_PASSWORD")
+  fi
+
+  if ((${#env_overrides[@]} > 0)); then
+    env "${env_overrides[@]}" docker compose --env-file "$AIRPX_ENV_FILE" -f "$AIRPX_COMPOSE_FILE" "$@"
+  else
+    docker compose --env-file "$AIRPX_ENV_FILE" -f "$AIRPX_COMPOSE_FILE" "$@"
+  fi
+}
+
+# Build optional Quarkus dev JVM properties from active startup overrides.
+build_quarkus_dev_args() {
+  QUARKUS_DEV_ARGS=()
+  local dev_port
+  dev_port="$(get_dev_backend_port)"
+  if [[ "$dev_port" != "8080" ]]; then
+    QUARKUS_DEV_ARGS+=("-Dquarkus.http.port=$dev_port")
+  fi
+  if [[ -n "${AIRPX_CORS_ORIGINS_OVERRIDE:-}" ]]; then
+    QUARKUS_DEV_ARGS+=("-Dquarkus.http.cors.origins=$AIRPX_CORS_ORIGINS_OVERRIDE")
+  elif [[ "$AIRPX_DEV_WEB_PORT" != "5173" ]]; then
+    QUARKUS_DEV_ARGS+=("-Dquarkus.http.cors.origins=http://localhost:${AIRPX_DEV_WEB_PORT},http://127.0.0.1:${AIRPX_DEV_WEB_PORT},http://localhost:5173,http://127.0.0.1:5173")
+  fi
+  if [[ -n "${AIRPX_BOOTSTRAP_USER:-}" ]]; then
+    QUARKUS_DEV_ARGS+=("-Dauth.bootstrap.username=$AIRPX_BOOTSTRAP_USER")
+  fi
+  if [[ -n "${AIRPX_BOOTSTRAP_EMAIL:-}" ]]; then
+    QUARKUS_DEV_ARGS+=("-Dauth.bootstrap.email=$AIRPX_BOOTSTRAP_EMAIL")
+  fi
+  if [[ -n "${AIRPX_BOOTSTRAP_PASSWORD:-}" ]]; then
+    QUARKUS_DEV_ARGS+=("-Dauth.bootstrap.password=$AIRPX_BOOTSTRAP_PASSWORD")
+  fi
 }
 
 http_ok() {

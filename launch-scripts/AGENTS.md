@@ -8,10 +8,12 @@ entrypoint. Repository-level guidance in `../AGENTS.md` still applies.
 - `../launch-demo.sh`: user-facing single entrypoint whose default interactive
   mode is a single-screen arrow-key TUI showing live component statuses,
   component checkboxes (Database, Backend, Frontend), mode switching
-  (`Docker Compose` / `Local Dev` / `Hybrid`), and quick actions (open web,
-  logs, status, refresh, stop, quit), plus direct CLI flags (`--docker`,
-  `--dev`, `--hybrid`, `--select`, `--components`, `--db`, `--backend`,
-  `--frontend`, `--status`, `--stop`).
+  (`Docker Compose` / `Local Dev` / `Hybrid`), startup variable configuration
+  (`c`), and quick actions (open web, logs, status, refresh, stop, quit), plus
+  direct CLI flags (`--docker`, `--dev`, `--hybrid`, `--select`,
+  `--components`, `--db`, `--backend`, `--frontend`, `--status`, `--stop`,
+  `--env-file`, `--backend-port`, `--frontend-port`, `--api-url`,
+  `--cors-origins`, `--bootstrap-user`, `--bootstrap-email`).
 - `lib.sh`: shared Bash helpers (repo path resolution, logging, prerequisite
   checks, safe `.env` parsing & interactive first-run generation, Docker
   Compose wrapper, Flyway mismatch detection & interactive recovery, spinner

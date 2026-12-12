@@ -9,19 +9,26 @@ REMOVE_VOLUMES=false
 
 usage() {
   cat <<'USAGE'
-Usage: ./launch-scripts/stop.sh [--volumes] [-h|--help]
+Usage: ./launch-scripts/stop.sh [--env-file PATH] [--volumes] [-h|--help]
 
 Stop running airpx PhotoCloud services (Docker Compose containers and any
 background local dev processes started by launch-demo.sh).
 
 Options:
-  --volumes   Also remove Docker volumes (WARNING: deletes Postgres DB and uploaded photos!)
-  -h, --help  Show this help message
+  --env-file PATH  Use a custom backend .env file (default: backend/.env)
+  --volumes        Also remove Docker volumes (WARNING: deletes Postgres DB and uploaded photos!)
+  -h, --help       Show this help message
 USAGE
 }
 
 while (($#)); do
   case "$1" in
+    --env-file)
+      (($# >= 2)) || { err "Option --env-file requires a file path."; usage >&2; exit 2; }
+      AIRPX_ENV_FILE="$2"
+      shift 2
+      ;;
+    --env-file=*) AIRPX_ENV_FILE="${1#*=}"; shift ;;
     --volumes) REMOVE_VOLUMES=true; shift ;;
     -h|--help) usage; exit 0 ;;
     *)

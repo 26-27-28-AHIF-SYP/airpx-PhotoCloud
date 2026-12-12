@@ -7,15 +7,49 @@ source "$SCRIPT_DIR/lib.sh"
 
 usage() {
   cat <<'USAGE'
-Usage: ./launch-scripts/status.sh [-h|--help]
+Usage: ./launch-scripts/status.sh [OPTIONS]
 
 Check the health and running status of airpx PhotoCloud components
 (Docker Compose stack and/or local dev servers).
+
+Options:
+  --env-file PATH       Use a custom backend .env file (default: backend/.env)
+  --backend-port PORT   Override backend API port to check
+  --frontend-port PORT  Override Vite dev port to check (default: 5173)
+  -h, --help            Show this help message
 USAGE
 }
 
 while (($#)); do
   case "$1" in
+    --env-file)
+      (($# >= 2)) || { err "Option --env-file requires a file path."; usage >&2; exit 2; }
+      AIRPX_ENV_FILE="$2"
+      shift 2
+      ;;
+    --env-file=*) AIRPX_ENV_FILE="${1#*=}"; shift ;;
+    --backend-port)
+      (($# >= 2)) || { err "Option --backend-port requires a port number."; usage >&2; exit 2; }
+      validate_port "$2" "backend port"
+      AIRPX_BACKEND_PORT_OVERRIDE="$2"
+      shift 2
+      ;;
+    --backend-port=*)
+      validate_port "${1#*=}" "backend port"
+      AIRPX_BACKEND_PORT_OVERRIDE="${1#*=}"
+      shift
+      ;;
+    --frontend-port)
+      (($# >= 2)) || { err "Option --frontend-port requires a port number."; usage >&2; exit 2; }
+      validate_port "$2" "frontend port"
+      AIRPX_DEV_WEB_PORT="$2"
+      shift 2
+      ;;
+    --frontend-port=*)
+      validate_port "${1#*=}" "frontend port"
+      AIRPX_DEV_WEB_PORT="${1#*=}"
+      shift
+      ;;
     -h|--help) usage; exit 0 ;;
     *)
       err "Unknown option: $1"

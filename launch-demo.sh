@@ -54,17 +54,25 @@ Single-component & management shortcuts:
   --status              Run launch-scripts/status.sh
   --stop [ARGS]         Run launch-scripts/stop.sh (forwards remaining args, e.g. --volumes)
 
-Modifiers (for Docker Compose modes):
-  --no-build            Skip rebuilding Docker images
-  --logs                Follow Docker Compose logs after startup (Docker modes)
+Modifiers & startup variable options:
+  --env-file PATH           Use a custom backend .env file (default: backend/.env)
+  --backend-port PORT       Override backend API port (Docker APP_PORT / Quarkus HTTP port)
+  --frontend-port PORT      Override local Vite dev server port (default: 5173)
+  --api-url URL             Override VITE_API_BASE_URL for the web frontend (default: /api)
+  --cors-origins LIST       Override allowed CORS origins (comma-separated)
+  --bootstrap-user USER     Override AUTH_BOOTSTRAP_USERNAME on startup
+  --bootstrap-email EMAIL   Override AUTH_BOOTSTRAP_EMAIL on startup
+                            (set AUTH_BOOTSTRAP_PASSWORD via env var, backend/.env, or TUI 'c' config)
+  --no-build                Skip rebuilding Docker images (Docker modes)
+  --logs                    Follow Docker Compose logs after startup (Docker modes)
 
-  -h, --help            Show this help message
+  -h, --help                Show this help message
 
 Examples:
   ./launch-demo.sh
   ./launch-demo.sh --docker
-  ./launch-demo.sh --dev
-  ./launch-demo.sh --components db,backend --docker
+  ./launch-demo.sh --dev --backend-port 8090 --frontend-port 3000
+  ./launch-demo.sh --components db,backend --docker --env-file /path/to/.env
   ./launch-demo.sh --components backend,frontend --hybrid
 USAGE
 }
@@ -129,6 +137,73 @@ while (($#)); do
       shift
       EXTRA_ARGS=("$@")
       break
+      ;;
+    --env-file)
+      (($# >= 2)) || { err "Option --env-file requires a file path."; usage >&2; exit 2; }
+      AIRPX_ENV_FILE="$2"
+      shift 2
+      ;;
+    --env-file=*)
+      AIRPX_ENV_FILE="${1#*=}"
+      shift
+      ;;
+    --backend-port)
+      (($# >= 2)) || { err "Option --backend-port requires a port number."; usage >&2; exit 2; }
+      validate_port "$2" "backend port"
+      AIRPX_BACKEND_PORT_OVERRIDE="$2"
+      shift 2
+      ;;
+    --backend-port=*)
+      validate_port "${1#*=}" "backend port"
+      AIRPX_BACKEND_PORT_OVERRIDE="${1#*=}"
+      shift
+      ;;
+    --frontend-port)
+      (($# >= 2)) || { err "Option --frontend-port requires a port number."; usage >&2; exit 2; }
+      validate_port "$2" "frontend port"
+      AIRPX_DEV_WEB_PORT="$2"
+      shift 2
+      ;;
+    --frontend-port=*)
+      validate_port "${1#*=}" "frontend port"
+      AIRPX_DEV_WEB_PORT="${1#*=}"
+      shift
+      ;;
+    --api-url)
+      (($# >= 2)) || { err "Option --api-url requires a URL."; usage >&2; exit 2; }
+      AIRPX_API_BASE_URL="$2"
+      shift 2
+      ;;
+    --api-url=*)
+      AIRPX_API_BASE_URL="${1#*=}"
+      shift
+      ;;
+    --cors-origins)
+      (($# >= 2)) || { err "Option --cors-origins requires a value."; usage >&2; exit 2; }
+      AIRPX_CORS_ORIGINS_OVERRIDE="$2"
+      shift 2
+      ;;
+    --cors-origins=*)
+      AIRPX_CORS_ORIGINS_OVERRIDE="${1#*=}"
+      shift
+      ;;
+    --bootstrap-user)
+      (($# >= 2)) || { err "Option --bootstrap-user requires a value."; usage >&2; exit 2; }
+      AIRPX_BOOTSTRAP_USER="$2"
+      shift 2
+      ;;
+    --bootstrap-user=*)
+      AIRPX_BOOTSTRAP_USER="${1#*=}"
+      shift
+      ;;
+    --bootstrap-email)
+      (($# >= 2)) || { err "Option --bootstrap-email requires a value."; usage >&2; exit 2; }
+      AIRPX_BOOTSTRAP_EMAIL="$2"
+      shift 2
+      ;;
+    --bootstrap-email=*)
+      AIRPX_BOOTSTRAP_EMAIL="${1#*=}"
+      shift
       ;;
     --no-build)
       BUILD=false
@@ -204,12 +279,59 @@ mode_idx_from_name() {
   esac
 }
 
+export_runtime_overrides() {
+  export AIRPX_ENV_FILE
+  export AIRPX_BACKEND_PORT_OVERRIDE
+  export AIRPX_DEV_WEB_PORT
+  export AIRPX_API_BASE_URL
+  export AIRPX_CORS_ORIGINS_OVERRIDE
+  export AIRPX_BOOTSTRAP_USER
+  export AIRPX_BOOTSTRAP_EMAIL
+  export AIRPX_BOOTSTRAP_PASSWORD
+}
+
+active_overrides_summary() {
+  local items=()
+  if [[ "$AIRPX_ENV_FILE" != "$AIRPX_BACKEND_DIR/.env" ]]; then
+    items+=("env=$AIRPX_ENV_FILE")
+  fi
+  if [[ -n "${AIRPX_BACKEND_PORT_OVERRIDE:-}" ]]; then
+    items+=("backend=:$AIRPX_BACKEND_PORT_OVERRIDE")
+  fi
+  if [[ "$AIRPX_DEV_WEB_PORT" != "5173" ]]; then
+    items+=("frontend=:$AIRPX_DEV_WEB_PORT")
+  fi
+  if [[ -n "${AIRPX_API_BASE_URL:-}" ]]; then
+    items+=("api=$AIRPX_API_BASE_URL")
+  fi
+  if [[ -n "${AIRPX_CORS_ORIGINS_OVERRIDE:-}" ]]; then
+    items+=("cors=custom")
+  fi
+  if [[ -n "${AIRPX_BOOTSTRAP_USER:-}" || -n "${AIRPX_BOOTSTRAP_EMAIL:-}" || -n "${AIRPX_BOOTSTRAP_PASSWORD:-}" ]]; then
+    items+=("bootstrap=custom")
+  fi
+
+  if ((${#items[@]} == 0)); then
+    return 0
+  fi
+  local out="" item
+  for item in "${items[@]}"; do
+    if [[ -n "$out" ]]; then
+      out="${out}, ${item}"
+    else
+      out="$item"
+    fi
+  done
+  printf '%s' "$out"
+}
+
 mode_description() {
-  local app_port
+  local app_port dev_port
   app_port="$(get_app_port)"
+  dev_port="$(get_dev_backend_port)"
   case "$1" in
     0) printf 'Containers via Docker Compose (Web :%s, API :%s)' "$AIRPX_WEB_PORT" "$app_port" ;;
-    1) printf 'Local Quarkus Dev (Dev Services DB) + Vite HMR (Web :%s, API :8080)' "$AIRPX_DEV_WEB_PORT" ;;
+    1) printf 'Local Quarkus Dev (Dev Services DB) + Vite HMR (Web :%s, API :%s)' "$AIRPX_DEV_WEB_PORT" "$dev_port" ;;
     2) printf 'Docker DB + Backend (:%s) + Local Vite HMR (:%s)' "$app_port" "$AIRPX_DEV_WEB_PORT" ;;
   esac
 }
@@ -399,6 +521,12 @@ render_tui() {
   _render_component_row 1 "$SEL_BACKEND"  2 "Backend"  "Quarkus REST API"     "$ST_BACKEND"
   _render_component_row 2 "$SEL_FRONTEND" 3 "Frontend" "React / Vite Webapp"  "$ST_FRONTEND"
 
+  local overrides_text
+  overrides_text="$(active_overrides_summary)"
+  if [[ -n "$overrides_text" ]]; then
+    printf '\n  %sOverrides:%s %s\n' "$_CLR_CYAN" "$_CLR_RESET" "$overrides_text"
+  fi
+
   if [[ "$TUI_APP_FLYWAY_MISMATCH" == true ]]; then
     if ((TUI_MODE_IDX != 1 && (SEL_BACKEND == 1 || (TUI_MODE_IDX == 0 && SEL_FRONTEND == 1)))); then
       printf '\n  %s[!] Backend has a Flyway migration mismatch in the local Postgres volume (press Enter to auto-offer reset, or "l" for logs).%s\n' \
@@ -423,8 +551,8 @@ render_tui() {
   fi
 
   printf '\n  %s───────────────────────────────────────────────────────────%s\n' "$_CLR_DIM" "$_CLR_RESET"
-  printf '  %s↑/↓%s move   %sSpace/1-3%s toggle   %s←/→/Tab/m%s mode   %sa/n%s all/none\n' \
-    "$_CLR_BOLD" "$_CLR_RESET" "$_CLR_BOLD" "$_CLR_RESET" "$_CLR_BOLD" "$_CLR_RESET" "$_CLR_BOLD" "$_CLR_RESET"
+  printf '  %s↑/↓%s move   %sSpace/1-3%s toggle   %s←/→/Tab/m%s mode   %sa/n%s all/none   %sc%s config\n' \
+    "$_CLR_BOLD" "$_CLR_RESET" "$_CLR_BOLD" "$_CLR_RESET" "$_CLR_BOLD" "$_CLR_RESET" "$_CLR_BOLD" "$_CLR_RESET" "$_CLR_BOLD" "$_CLR_RESET"
   printf '  %sEnter%s start   %so%s open web   %sl%s logs   %ss%s status   %sr%s refresh   %sx%s stop   %sq%s quit\n' \
     "$_CLR_BOLD" "$_CLR_RESET" "$_CLR_BOLD" "$_CLR_RESET" "$_CLR_BOLD" "$_CLR_RESET" \
     "$_CLR_BOLD" "$_CLR_RESET" "$_CLR_BOLD" "$_CLR_RESET" "$_CLR_BOLD" "$_CLR_RESET" "$_CLR_BOLD" "$_CLR_RESET"
@@ -529,6 +657,9 @@ tui_handle_key() {
     r|R)
       TUI_EVENT="refresh"
       ;;
+    c|C)
+      TUI_EVENT="config"
+      ;;
     s|S)
       TUI_EVENT="status"
       ;;
@@ -545,6 +676,133 @@ tui_handle_key() {
       TUI_EVENT="quit"
       ;;
   esac
+}
+
+tui_configure_variables() {
+  local input pass_label
+  while true; do
+    if [[ -n "${AIRPX_BOOTSTRAP_PASSWORD:-}" ]]; then
+      pass_label="(set)"
+    else
+      pass_label="(from .env / unset)"
+    fi
+
+    printf '\n%sStartup Variables (session overrides)%s\n' "$_CLR_BOLD" "$_CLR_RESET"
+    printf '  1) Backend .env file:   %s\n' "$AIRPX_ENV_FILE"
+    printf '  2) Backend API port:    %s\n' "${AIRPX_BACKEND_PORT_OVERRIDE:-$(get_app_port) (default)}"
+    printf '  3) Frontend dev port:   %s\n' "$AIRPX_DEV_WEB_PORT"
+    printf '  4) Frontend API URL:    %s\n' "${AIRPX_API_BASE_URL:-/api (default)}"
+    printf '  5) CORS origins:        %s\n' "${AIRPX_CORS_ORIGINS_OVERRIDE:-(from .env / default)}"
+    printf '  6) Bootstrap user:      %s\n' "${AIRPX_BOOTSTRAP_USER:-(from .env / unset)}"
+    printf '  7) Bootstrap email:     %s\n' "${AIRPX_BOOTSTRAP_EMAIL:-(from .env / unset)}"
+    printf '  8) Bootstrap password:  %s\n' "$pass_label"
+    printf '  r) Reset all overrides to defaults\n'
+    printf '  0 / Enter) Back to launcher\n'
+    printf 'Edit setting [0-8, r]: '
+
+    read -r input || return 0
+    case "$input" in
+      ""|0|q|Q)
+        export_runtime_overrides
+        return 0
+        ;;
+      1)
+        printf 'Backend .env file path (Enter to keep, "-" for default): '
+        read -r input || continue
+        if [[ "$input" == "-" ]]; then
+          AIRPX_ENV_FILE="$AIRPX_BACKEND_DIR/.env"
+        elif [[ -n "$input" ]]; then
+          AIRPX_ENV_FILE="$input"
+        fi
+        ;;
+      2)
+        printf 'Backend API port 1-65535 (Enter to keep, "-" for default): '
+        read -r input || continue
+        if [[ "$input" == "-" ]]; then
+          AIRPX_BACKEND_PORT_OVERRIDE=""
+        elif [[ -n "$input" ]]; then
+          if [[ "$input" =~ ^[1-9][0-9]*$ ]] && ((input <= 65535)); then
+            AIRPX_BACKEND_PORT_OVERRIDE="$input"
+          else
+            warn "Invalid port '$input'. Must be an integer between 1 and 65535."
+          fi
+        fi
+        ;;
+      3)
+        printf 'Frontend dev port 1-65535 (Enter to keep, "-" for 5173): '
+        read -r input || continue
+        if [[ "$input" == "-" ]]; then
+          AIRPX_DEV_WEB_PORT="5173"
+        elif [[ -n "$input" ]]; then
+          if [[ "$input" =~ ^[1-9][0-9]*$ ]] && ((input <= 65535)); then
+            AIRPX_DEV_WEB_PORT="$input"
+          else
+            warn "Invalid port '$input'. Must be an integer between 1 and 65535."
+          fi
+        fi
+        ;;
+      4)
+        printf 'VITE_API_BASE_URL (e.g. http://localhost:8080/api; "-" for default /api): '
+        read -r input || continue
+        if [[ "$input" == "-" ]]; then
+          AIRPX_API_BASE_URL=""
+        elif [[ -n "$input" ]]; then
+          AIRPX_API_BASE_URL="$input"
+        fi
+        ;;
+      5)
+        printf 'CORS_ORIGINS comma-separated (Enter to keep, "-" for default): '
+        read -r input || continue
+        if [[ "$input" == "-" ]]; then
+          AIRPX_CORS_ORIGINS_OVERRIDE=""
+        elif [[ -n "$input" ]]; then
+          AIRPX_CORS_ORIGINS_OVERRIDE="$input"
+        fi
+        ;;
+      6)
+        printf 'AUTH_BOOTSTRAP_USERNAME (Enter to keep, "-" to clear): '
+        read -r input || continue
+        if [[ "$input" == "-" ]]; then
+          AIRPX_BOOTSTRAP_USER=""
+        elif [[ -n "$input" ]]; then
+          AIRPX_BOOTSTRAP_USER="$input"
+        fi
+        ;;
+      7)
+        printf 'AUTH_BOOTSTRAP_EMAIL (Enter to keep, "-" to clear): '
+        read -r input || continue
+        if [[ "$input" == "-" ]]; then
+          AIRPX_BOOTSTRAP_EMAIL=""
+        elif [[ -n "$input" ]]; then
+          AIRPX_BOOTSTRAP_EMAIL="$input"
+        fi
+        ;;
+      8)
+        printf 'AUTH_BOOTSTRAP_PASSWORD (hidden; Enter to keep, "-" to clear): '
+        read -rs input || continue
+        printf '\n'
+        if [[ "$input" == "-" ]]; then
+          AIRPX_BOOTSTRAP_PASSWORD=""
+        elif [[ -n "$input" ]]; then
+          AIRPX_BOOTSTRAP_PASSWORD="$input"
+        fi
+        ;;
+      r|R)
+        AIRPX_ENV_FILE="$AIRPX_BACKEND_DIR/.env"
+        AIRPX_BACKEND_PORT_OVERRIDE=""
+        AIRPX_DEV_WEB_PORT="5173"
+        AIRPX_API_BASE_URL=""
+        AIRPX_CORS_ORIGINS_OVERRIDE=""
+        AIRPX_BOOTSTRAP_USER=""
+        AIRPX_BOOTSTRAP_EMAIL=""
+        AIRPX_BOOTSTRAP_PASSWORD=""
+        ok "Reset all startup variable overrides to defaults."
+        ;;
+      *)
+        warn "Unknown option: $input"
+        ;;
+    esac
+  done
 }
 
 tui_open_running_web() {
@@ -722,19 +980,27 @@ launch_dev_stack() {
   check_node_ready
   require_cmd curl "Install curl for startup health checks."
 
+  local dev_backend_port
+  dev_backend_port="$(get_dev_backend_port)"
+  local effective_api_url="${AIRPX_API_BASE_URL:-}"
+  if [[ -z "$effective_api_url" && "$dev_backend_port" != "8080" ]]; then
+    effective_api_url="http://localhost:${dev_backend_port}/api"
+    info "Custom backend port ($dev_backend_port) detected: setting VITE_API_BASE_URL=$effective_api_url"
+  fi
+
   local reuse_backend=false
   local reuse_frontend=false
 
-  if local_api_health_ok 8080 2; then
+  if local_api_health_ok "$dev_backend_port" 2; then
     reuse_backend=true
-    ok "Reusing already-running backend API at http://localhost:8080/api."
+    ok "Reusing already-running backend API at http://localhost:${dev_backend_port}/api."
   else
     check_java_ready
     check_docker_ready
     if [[ ! -x "$AIRPX_BACKEND_DIR/mvnw" ]]; then
       die "Maven wrapper is missing or not executable: $AIRPX_BACKEND_DIR/mvnw"
     fi
-    ensure_port_free 8080 "Quarkus dev backend"
+    ensure_port_free "$dev_backend_port" "Quarkus dev backend"
   fi
 
   if local_http_ok "$AIRPX_DEV_WEB_PORT" "" 2; then
@@ -757,7 +1023,7 @@ launch_dev_stack() {
   if [[ "$reuse_backend" == true && "$reuse_frontend" == true ]]; then
     ok "Both dev services are already running."
     printf '  Web App:     http://localhost:%s\n' "$AIRPX_DEV_WEB_PORT"
-    printf '  Backend API: http://localhost:8080/api\n'
+    printf '  Backend API: http://localhost:%s/api\n' "$dev_backend_port"
     return 0
   fi
 
@@ -787,22 +1053,23 @@ launch_dev_stack() {
   trap 'cleanup_dev; exit 143' TERM
 
   if [[ "$reuse_backend" == false ]]; then
+    build_quarkus_dev_args
     info "Starting Quarkus backend in dev mode (logs: $backend_log)..."
     (
       cd "$AIRPX_BACKEND_DIR"
-      exec ./mvnw quarkus:dev </dev/null
+      exec ./mvnw quarkus:dev ${QUARKUS_DEV_ARGS[@]+"${QUARKUS_DEV_ARGS[@]}"} </dev/null
     ) >"$backend_log" 2>&1 &
     backend_pid=$!
     save_dev_pid "backend" "$backend_pid"
 
     _dev_backend_ready() {
-      local_api_health_ok 8080
+      local_api_health_ok "$dev_backend_port"
     }
     _dev_backend_alive() {
       pid_alive "$backend_pid"
     }
 
-    if ! wait_for_service "Quarkus dev backend (http://localhost:8080/api)" _dev_backend_ready 180 _dev_backend_alive; then
+    if ! wait_for_service "Quarkus dev backend (http://localhost:${dev_backend_port}/api)" _dev_backend_ready 180 _dev_backend_alive; then
       warn "Last 40 lines of $backend_log:"
       tail -n 40 "$backend_log" >&2 || true
       die "Backend failed to start in dev mode."
@@ -813,7 +1080,11 @@ launch_dev_stack() {
     info "Starting Vite frontend in dev mode (logs: $frontend_log)..."
     (
       cd "$AIRPX_WEBAPP_DIR"
-      exec npm run dev -- --port "$AIRPX_DEV_WEB_PORT" </dev/null
+      if [[ -n "$effective_api_url" ]]; then
+        exec env VITE_API_BASE_URL="$effective_api_url" npm run dev -- --port "$AIRPX_DEV_WEB_PORT" </dev/null
+      else
+        exec npm run dev -- --port "$AIRPX_DEV_WEB_PORT" </dev/null
+      fi
     ) >"$frontend_log" 2>&1 &
     frontend_pid=$!
     save_dev_pid "frontend" "$frontend_pid"
@@ -835,7 +1106,7 @@ launch_dev_stack() {
   printf '\n'
   ok "airpx PhotoCloud dev stack is running!"
   printf '  Web App:      http://localhost:%s\n' "$AIRPX_DEV_WEB_PORT"
-  printf '  Backend API:  http://localhost:8080/api\n'
+  printf '  Backend API:  http://localhost:%s/api\n' "$dev_backend_port"
   if [[ "$reuse_backend" == false ]]; then
     printf '  Backend logs: %s\n' "$backend_log"
   fi
@@ -862,9 +1133,14 @@ launch_dev_stack() {
 launch_hybrid_stack() {
   local app_port
   app_port="$(get_app_port)"
-  if [[ "$app_port" != "8080" ]]; then
-    warn "backend/.env sets APP_PORT=$app_port, but webapp/vite.config.js proxies /api to http://localhost:8080."
+  if [[ "$app_port" != "8080" && -z "${AIRPX_API_BASE_URL:-}" ]]; then
+    AIRPX_API_BASE_URL="http://localhost:${app_port}/api"
+    info "Custom backend port ($app_port) detected: setting VITE_API_BASE_URL=$AIRPX_API_BASE_URL"
+    if [[ -z "${AIRPX_CORS_ORIGINS_OVERRIDE:-}" ]]; then
+      AIRPX_CORS_ORIGINS_OVERRIDE="http://localhost:${AIRPX_DEV_WEB_PORT},http://127.0.0.1:${AIRPX_DEV_WEB_PORT},http://localhost:5173,http://127.0.0.1:5173"
+    fi
   fi
+  export_runtime_overrides
 
   local backend_args=(--docker)
   if [[ "$BUILD" == false ]]; then
@@ -970,6 +1246,12 @@ run_interactive_tui() {
         TUI_FLASH_KIND="ok"
         refresh_tui_statuses
         ;;
+      config)
+        _tui_leave
+        tui_configure_variables
+        refresh_tui_statuses
+        _tui_enter
+        ;;
       open)
         tui_open_running_web
         ;;
@@ -1000,6 +1282,7 @@ run_interactive_tui() {
       launch)
         _tui_leave
         printf '\n'
+        export_runtime_overrides
         local rc=0
         # Run in a subshell so die/exit inside launch steps returns cleanly to the TUI
         # while keeping set -euo pipefail fully enforced inside the launch flow.
@@ -1035,6 +1318,8 @@ run_interactive_tui() {
 }
 
 # Main dispatch
+export_runtime_overrides
+
 if [[ "$ACTION" == "select" ]]; then
   if ! is_interactive; then
     die "--select requires an interactive terminal. Use --components db,backend,frontend for non-interactive runs."

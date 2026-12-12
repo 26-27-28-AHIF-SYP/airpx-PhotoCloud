@@ -9,18 +9,25 @@ FOLLOW_LOGS=false
 
 usage() {
   cat <<'USAGE'
-Usage: ./launch-scripts/start-db.sh [--logs] [-h|--help]
+Usage: ./launch-scripts/start-db.sh [--env-file PATH] [--logs] [-h|--help]
 
 Start only the PostgreSQL database container via Docker Compose.
 
 Options:
-  --logs      Follow PostgreSQL container logs after startup
-  -h, --help  Show this help message
+  --env-file PATH  Use a custom backend .env file (default: backend/.env)
+  --logs           Follow PostgreSQL container logs after startup
+  -h, --help       Show this help message
 USAGE
 }
 
 while (($#)); do
   case "$1" in
+    --env-file)
+      (($# >= 2)) || { err "Option --env-file requires a file path."; usage >&2; exit 2; }
+      AIRPX_ENV_FILE="$2"
+      shift 2
+      ;;
+    --env-file=*) AIRPX_ENV_FILE="${1#*=}"; shift ;;
     --logs) FOLLOW_LOGS=true; shift ;;
     -h|--help) usage; exit 0 ;;
     *)

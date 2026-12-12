@@ -20,6 +20,7 @@ and **Frontend**:
 - **`Space`** or **`1`–`3`**: toggle individual components `[x]` / `[ ]`
 - **`←` / `→`** or **`Tab` / `m`**: switch mode (**Docker Compose**, **Local Dev**, or **Hybrid**)
 - **`a` / `n`**: select all / none
+- **`c`**: configure startup variables (`.env` file, ports, API URL, CORS origins, bootstrap account)
 - **`Enter`**: launch the selected components in the active mode
 - **`o`**: open the running web app in your browser
 - **`l`**: view recent container/dev logs
@@ -43,7 +44,31 @@ For direct non-interactive one-command launches:
 # Pick specific components non-interactively
 ./launch-demo.sh --components db,backend --docker
 ./launch-demo.sh --components frontend --dev
+
+# Override startup variables individually
+./launch-demo.sh --dev --backend-port 8090 --frontend-port 3000
+./launch-demo.sh --docker --env-file /path/to/.env --backend-port 8085
+./launch-scripts/start-frontend.sh --dev --port 3000 --api-url http://localhost:8090/api
 ```
+
+## Startup variable options
+
+All scripts support overriding runtime variables per launch without permanently
+editing tracked files or `backend/.env`:
+
+| Option | Underlying variable | Applies to |
+| --- | --- | --- |
+| `--env-file PATH` | `AIRPX_ENV_FILE` (default `backend/.env`) | Docker Compose (`launch-demo.sh`, `start-db.sh`, `start-backend.sh`, `start-frontend.sh`, `status.sh`, `stop.sh`) |
+| `--backend-port N` (or `--port N` in `start-backend.sh`) | `APP_PORT` (Docker) / `quarkus.http.port` (Quarkus dev) | `launch-demo.sh`, `start-backend.sh`, `status.sh` |
+| `--frontend-port N` (or `--port N` in `start-frontend.sh`) | `VITE_PORT` (default `5173`) | `launch-demo.sh`, `start-frontend.sh`, `status.sh` |
+| `--api-url URL` | `VITE_API_BASE_URL` (default `/api`) | `launch-demo.sh`, `start-frontend.sh` |
+| `--cors-origins LIST` | `CORS_ORIGINS` / `quarkus.http.cors.origins` | `launch-demo.sh`, `start-backend.sh` |
+| `--bootstrap-user USER` | `AUTH_BOOTSTRAP_USERNAME` | `launch-demo.sh`, `start-backend.sh` |
+| `--bootstrap-email EMAIL` | `AUTH_BOOTSTRAP_EMAIL` | `launch-demo.sh`, `start-backend.sh` |
+
+> **Passwords:** Set `AUTH_BOOTSTRAP_PASSWORD` via `backend/.env`, environment
+> variable, or the interactive **`c` config** screen in `./launch-demo.sh`
+> (hidden input) rather than passing plaintext passwords as CLI flags.
 
 ## Prerequisites
 
@@ -70,12 +95,12 @@ cp backend/.env.example backend/.env
 
 | Script | Purpose | Key options |
 | --- | --- | --- |
-| [`../launch-demo.sh`](../launch-demo.sh) | Main launcher with single-screen interactive TUI & CLI flags | `--docker`, `--dev`, `--hybrid`, `--select`, `--components LIST`, `--db`, `--backend`, `--frontend`, `--status`, `--stop`, `--no-build`, `--logs` |
-| [`start-db.sh`](start-db.sh) | Start only the PostgreSQL container (`db`) | `--logs` |
-| [`start-backend.sh`](start-backend.sh) | Start the backend (`db` + `app` in Docker, or Quarkus dev locally) | `--docker`, `--dev`, `--no-build`, `--logs` |
-| [`start-frontend.sh`](start-frontend.sh) | Start the web frontend (Vite dev server or Docker `web` container) | `--dev`, `--docker`, `--install`, `--no-build`, `--logs` |
-| [`status.sh`](status.sh) | Check container health and HTTP endpoints | `-h`, `--help` |
-| [`stop.sh`](stop.sh) | Stop Docker Compose containers and tracked local dev processes | `--volumes` (deletes DB & photo volumes!) |
+| [`../launch-demo.sh`](../launch-demo.sh) | Main launcher with single-screen interactive TUI & CLI flags | `--docker`, `--dev`, `--hybrid`, `--select`, `--components LIST`, `--db`, `--backend`, `--frontend`, `--status`, `--stop`, `--env-file`, `--backend-port`, `--frontend-port`, `--api-url`, `--cors-origins`, `--bootstrap-user`, `--bootstrap-email`, `--no-build`, `--logs` |
+| [`start-db.sh`](start-db.sh) | Start only the PostgreSQL container (`db`) | `--env-file`, `--logs` |
+| [`start-backend.sh`](start-backend.sh) | Start the backend (`db` + `app` in Docker, or Quarkus dev locally) | `--docker`, `--dev`, `--env-file`, `--port`, `--cors-origins`, `--bootstrap-user`, `--bootstrap-email`, `--no-build`, `--logs` |
+| [`start-frontend.sh`](start-frontend.sh) | Start the web frontend (Vite dev server or Docker `web` container) | `--dev`, `--docker`, `--port`, `--api-url`, `--env-file`, `--install`, `--no-build`, `--logs` |
+| [`status.sh`](status.sh) | Check container health and HTTP endpoints | `--env-file`, `--backend-port`, `--frontend-port` |
+| [`stop.sh`](stop.sh) | Stop Docker Compose containers and tracked local dev processes | `--env-file`, `--volumes` (deletes DB & photo volumes!) |
 | [`lib.sh`](lib.sh) | Shared helper functions sourced by the other scripts | *(not invoked directly)* |
 
 Pass `-h` or `--help` to any executable script for usage details.
@@ -84,9 +109,9 @@ Pass `-h` or `--help` to any executable script for usage details.
 
 | Mode | Web App | Backend API |
 | --- | --- | --- |
-| Docker Compose (`--docker`) | `http://127.0.0.1:8081` | `http://127.0.0.1:8080/api` (or `APP_PORT` in `backend/.env`) |
-| Local Dev (`--dev`) | `http://localhost:5173` | `http://localhost:8080/api` |
-| Hybrid (`--hybrid`) | `http://localhost:5173` | `http://127.0.0.1:8080/api` *(keep `APP_PORT=8080` so Vite's `/api` proxy matches)* |
+| Docker Compose (`--docker`) | `http://127.0.0.1:8081` | `http://127.0.0.1:8080/api` (or `APP_PORT` / `--backend-port`) |
+| Local Dev (`--dev`) | `http://localhost:5173` (or `--frontend-port`) | `http://localhost:8080/api` (or `--backend-port`) |
+| Hybrid (`--hybrid`) | `http://localhost:5173` (or `--frontend-port`) | `http://127.0.0.1:8080/api` (or `APP_PORT` / `--backend-port`) |
 
 ## Failure feedback and self-healing
 
@@ -96,6 +121,8 @@ actionable guidance if anything fails:
 
 - **Missing tools or stopped Docker daemon:** reports which tool is missing or
   whether the Docker daemon is unreachable.
+- **Invalid startup options:** validates port ranges (`1`–`65535`) and required
+  option arguments, exiting with code `2` and usage help.
 - **Missing or invalid `backend/.env`:** interactively offers to generate a
   local `.env` from `backend/.env.example`, or reports missing / mismatched
   `POSTGRES_*` and `DB_*` credentials.

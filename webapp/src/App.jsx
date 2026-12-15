@@ -386,7 +386,7 @@ function App() {
       showNotice(
         moveToAlbumId
           ? "Fotos wurden verschoben und das Album gelöscht."
-          : "Album und Fotos wurden endgültig gelöscht.",
+          : "Album gelöscht. Die Fotos bleiben in deiner Bibliothek.",
       );
       return true;
     } catch (error) {

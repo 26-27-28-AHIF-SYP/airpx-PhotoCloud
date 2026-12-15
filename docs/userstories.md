@@ -88,6 +88,6 @@
 
 ## US-40: airpx im Web verwenden
 
-**Status: teilweise umgesetzt.** Anmeldung, private Fotogalerie, Upload und Download sowie responsive Darstellung sind verfügbar. Alben werden nur für den angemeldeten Eigentümer aufgelistet. Alben anlegen und bearbeiten sowie Freigaben verwalten sind noch nicht implementiert; dafür fehlen Backend-Endpunkte und Berechtigungsoperationen.
+**Status: teilweise umgesetzt.** Anmeldung und Registrierung, private Fotogalerie, Upload, Download und responsive Darstellung sind verfügbar. Die Web-App listet eigene Alben auf und unterstützt deren Erstellung und Löschung. Das Backend unterstützt außerdem Umbenennen und Änderungen der Foto-Alben-Zuordnung. Freigaben und Berechtigungen lassen sich über die API noch nicht verwalten; die Web-App bietet diese Funktionen ebenfalls nicht an.
 
-Die Admin-Dashboard-Ansicht in der Web-App ist ausschließlich ein UI-Mockup. Es gibt weder Admin-Rollen noch echte Admin-Endpunkte; die dargestellten Nutzer, Jobs, Freigaben und Systemwerte sind Beispieldaten. Als Folgearbeit sind ein autorisiertes Admin-Rollenmodell und passende Admin-Endpunkte nötig. Album- und Freigabeverwaltung bleiben ebenfalls offen.
+Die Admin-Ansicht verwaltet echte Benutzerkonten über rollenbeschränkte Backend-Endpunkte. Speicher, Jobs, Freigaben und Serverwerte bleiben UI-Platzhalter ohne Backend-Daten. Album-Freigaben und deren Berechtigungen sind weiterhin offen.

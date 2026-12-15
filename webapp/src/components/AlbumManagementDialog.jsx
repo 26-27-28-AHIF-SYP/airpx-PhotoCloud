@@ -32,7 +32,7 @@ function AlbumManagementDialog({ dialog, albums, onCancel, onCreate, onDelete })
 
   if (dialog.type === "delete" && !album) return null;
 
-  const deletingPhotos = !moveToAlbumId;
+  const movingPhotos = Boolean(moveToAlbumId);
   return (
     <div className="dialog-backdrop">
       <section
@@ -64,7 +64,7 @@ function AlbumManagementDialog({ dialog, albums, onCancel, onCreate, onDelete })
                   onChange={(event) => setMoveToAlbumId(event.target.value)}
                   value={moveToAlbumId}
                 >
-                  <option value="">Nicht verschieben – endgültig löschen</option>
+                  <option value="">Nicht verschieben</option>
                   {albums
                     .filter((item) => item.id !== album.id)
                     .map((item) => (
@@ -75,9 +75,9 @@ function AlbumManagementDialog({ dialog, albums, onCancel, onCreate, onDelete })
                 </select>
               </label>
               <p className="utility-muted">
-                {deletingPhotos
-                  ? "Ohne Zielalbum werden alle Fotos aus diesem Album dauerhaft aus deiner Bibliothek und aus allen anderen Alben gelöscht."
-                  : "Die Fotos werden in das gewählte Album verschoben. Die Bilddateien bleiben erhalten."}
+                {movingPhotos
+                  ? "Die Fotos werden in das gewählte Album verschoben. Die Bilddateien bleiben in deiner Bibliothek erhalten."
+                  : "Das Album und seine Zuordnungen werden entfernt. Die Fotos bleiben in deiner Bibliothek erhalten."}
               </p>
             </>
           )}
@@ -91,15 +91,15 @@ function AlbumManagementDialog({ dialog, albums, onCancel, onCreate, onDelete })
               Abbrechen
             </button>
             <button
-              className={`detail-action-button ${dialog.type === "delete" && deletingPhotos ? "danger" : ""}`}
+              className={`detail-action-button ${dialog.type === "delete" ? "danger" : ""}`}
               disabled={isSaving || (dialog.type === "create" && !name.trim())}
               type="submit"
             >
               {dialog.type === "create"
                 ? "Album anlegen"
-                : deletingPhotos
-                  ? "Album und Fotos endgültig löschen"
-                  : "Fotos verschieben und Album löschen"}
+                : movingPhotos
+                  ? "Fotos verschieben und Album löschen"
+                  : "Album löschen"}
             </button>
           </div>
         </form>

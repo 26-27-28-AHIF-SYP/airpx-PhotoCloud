@@ -182,15 +182,29 @@ The currently implemented endpoints are:
 ```text
 GET  /api
 GET  /api/albums
+POST /api/albums
+PUT  /api/albums/{albumId}
+DELETE /api/albums/{albumId}
+POST /api/albums/{albumId}/pictures/{pictureId}
+DELETE /api/albums/{albumId}/pictures/{pictureId}
 POST /api/auth/login
 POST /api/auth/register
+GET  /api/admin/users (ADMIN)
+POST /api/admin/users (ADMIN)
+PUT  /api/admin/users/{userId}/role (ADMIN)
+DELETE /api/admin/users/{userId} (ADMIN)
 POST /api/pictures/missing
 POST /api/pictures            (multipart upload)
 GET  /api/pictures            (paginated metadata list)
 GET  /api/pictures/{pictureId} (image file stream)
 PUT  /api/pictures/{pictureId}/albums (copy or move into an owned album)
 DELETE /api/pictures/{pictureId}
+GET  /api/tags
 ```
+
+Album routes list albums owned by the authenticated account. Album creation,
+rename, delete, and picture membership operations are implemented; album share
+and permission management endpoints are not.
 
 All `/api/pictures` routes require `Authorization: Bearer <token>`. The missing
 hash request is JSON `{ "hashes": ["<sha256>"] }` and returns

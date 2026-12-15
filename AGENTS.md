@@ -19,12 +19,14 @@ then refresh the user's list with `GET /api/pictures`. Pictures and stored files
 owned by the authenticated user. Do not document planned sharing, AI, or
 end-to-end encryption as implemented unless the code confirms it.
 
-The web app also authenticates with `POST /api/auth/login` and uses the
-`/api/pictures` routes for listing, duplicate checks, upload, and authenticated
-original-file reads. `GET /api/albums` requires a bearer token and returns only
-the authenticated user's albums. Album creation/editing and sharing are not
-available through the API. The web app's Admin dashboard is an authenticated UI
-mockup; the backend has no admin roles or admin endpoints.
+The web app authenticates and registers accounts through `/api/auth`, uses
+`/api/pictures` for listing, duplicate checks, upload, original-file reads,
+deletion, and album assignment, and uses `/api/albums` for owner-scoped album
+listing and album CRUD. Album-picture membership can also be changed through
+the API. There are no API routes for creating or managing album shares or
+permissions. The Admin view has real role-protected account management through
+`/api/admin/users`; its storage, server metrics, jobs, and share-link panels are
+placeholders.
 
 ## Build and test commands
 
@@ -35,12 +37,13 @@ cd backend && ./mvnw test
 cd androidApp && ./gradlew assembleDebug test
 cd iosApp/PhotoCloudSync && swift test
 cd iosApp/airpix && xtool dev build
-cd webapp && npm ci && npm run build
+cd webapp && npm ci && npm run build && npm test
 ```
 
 `database/` currently has no source or test command. Linux has no iOS Simulator;
 xtool needs a compatible Swift toolchain and iOS SDK. Device installation needs
-a physical iPhone and signing configuration. The web app has no test script.
+a physical iPhone and signing configuration. The web app's test script covers
+the photo API service.
 
 ## Development networking and permissions
 

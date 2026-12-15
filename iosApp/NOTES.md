@@ -2,5 +2,5 @@
 
 - Phase 4 Search builds, but its search UI, date range, and limited-access refresh have not yet been confirmed on a phone.
 - AI Search and People & Pets are intentional placeholders.
-- The installed xtool rejects `xtool sdk list`; use the `llvm-objdump` check in `AGENTS.md` or `xtool sdk status` instead.
+- Some xtool versions reject `xtool sdk list`; use `xtool sdk status` to inspect SDK configuration.
 - If Auto-Backup is enabled without photo access, the toggle returns to off with an explanation and no permission request is made.

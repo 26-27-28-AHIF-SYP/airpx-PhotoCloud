@@ -2,13 +2,10 @@ openapi: 3.1.0
 info:
   title: AirPx PhotoCloud API
   version: 1.0.0
-  description: >
-    Contract for the iOS milestone covering server validation, login,
-    manual photo and video backup, and listing and managing the user's photos.
+  description: Implemented REST API for accounts, photos, albums, and tags.
 servers:
   - url: /
-    description: The client supplies the user's server origin.
-
+    description: Use the origin of the PhotoCloud server.
 security:
   - bearerAuth: []
 
@@ -16,7 +13,7 @@ paths:
   /api:
     get:
       operationId: getApiStatus
-      summary: Check that the current API is responding
+      summary: Check API availability
       security: []
       responses:
         '200':
@@ -31,8 +28,8 @@ paths:
 
   /api/auth/login:
     post:
-      operationId: loginCurrentApi
-      summary: Log in and obtain a bearer token
+      operationId: login
+      summary: Sign in and receive a bearer token
       security: []
       requestBody:
         required: true
@@ -48,14 +45,32 @@ paths:
         '400': { $ref: '#/components/responses/ErrorResponse' }
         '401': { $ref: '#/components/responses/ErrorResponse' }
 
+  /api/auth/register:
+    post:
+      operationId: register
+      summary: Register a USER account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Account created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegisterResponse' }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+        '409': { $ref: '#/components/responses/ErrorResponse' }
+
   /api/admin/users:
     get:
       operationId: listAdminUsers
-      summary: List account records for administrators
-      description: Requires an authenticated account with the ADMIN role.
+      summary: List accounts (ADMIN only)
       responses:
         '200':
-          description: Account records for this server.
+          description: Accounts on this server.
           content:
             application/json:
               schema:
@@ -65,8 +80,7 @@ paths:
         '403': { $ref: '#/components/responses/ErrorResponse' }
     post:
       operationId: createAdminUser
-      summary: Create an account as an administrator
-      description: Requires an authenticated account with the ADMIN role.
+      summary: Create an account (ADMIN only)
       requestBody:
         required: true
         content:
@@ -78,16 +92,17 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AdminUser' }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
         '401': { $ref: '#/components/responses/ErrorResponse' }
         '403': { $ref: '#/components/responses/ErrorResponse' }
         '409': { $ref: '#/components/responses/ErrorResponse' }
+
   /api/admin/users/{userId}/role:
     put:
       operationId: changeAdminUserRole
-      summary: Change an account role
-      description: Requires an authenticated account with the ADMIN role.
+      summary: Change an account role (ADMIN only)
       parameters:
-        - { name: userId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - $ref: '#/components/parameters/UserId'
       requestBody:
         required: true
         content:
@@ -99,21 +114,22 @@ paths:
                 role: { type: string, enum: [USER, ADMIN] }
       responses:
         '200':
-          description: Account role changed.
+          description: Role changed.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AdminUser' }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
         '401': { $ref: '#/components/responses/ErrorResponse' }
         '403': { $ref: '#/components/responses/ErrorResponse' }
         '404': { $ref: '#/components/responses/ErrorResponse' }
         '409': { $ref: '#/components/responses/ErrorResponse' }
+
   /api/admin/users/{userId}:
     delete:
       operationId: deleteAdminUser
-      summary: Delete an account
-      description: Requires an authenticated account with the ADMIN role.
+      summary: Delete an account (ADMIN only)
       parameters:
-        - { name: userId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - $ref: '#/components/parameters/UserId'
       responses:
         '204': { description: Account deleted. }
         '401': { $ref: '#/components/responses/ErrorResponse' }
@@ -121,44 +137,13 @@ paths:
         '404': { $ref: '#/components/responses/ErrorResponse' }
         '409': { $ref: '#/components/responses/ErrorResponse' }
 
-  /api/pictures/missing:
-    post:
-      operationId: findMissingPictureHashes
-      summary: Find hashes not yet stored for the authenticated user
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [hashes]
-              properties:
-                hashes:
-                  type: array
-                  maxItems: 1000
-                  items:
-                    type: string
-                    pattern: '^[a-fA-F0-9]{64}$'
-      responses:
-        '200':
-          description: Hashes missing from this user's library.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [missingHashes]
-                properties:
-                  missingHashes:
-                    type: array
-                    items: { type: string }
-        '401': { $ref: '#/components/responses/ErrorResponse' }
   /api/albums:
     get:
       operationId: listAlbums
-      summary: List albums owned by the authenticated user
+      summary: List albums owned by the authenticated account
       responses:
         '200':
-          description: Albums owned by the authenticated account.
+          description: Owner-scoped album list.
           content:
             application/json:
               schema:
@@ -167,7 +152,7 @@ paths:
         '401': { $ref: '#/components/responses/ErrorResponse' }
     post:
       operationId: createAlbum
-      summary: Create an album owned by the authenticated user
+      summary: Create an album
       requestBody:
         required: true
         content:
@@ -181,69 +166,135 @@ paths:
               schema: { $ref: '#/components/schemas/Album' }
         '400': { $ref: '#/components/responses/ErrorResponse' }
         '401': { $ref: '#/components/responses/ErrorResponse' }
+
   /api/albums/{albumId}:
     put:
       operationId: renameAlbum
-      summary: Rename an album when the user owns it or has rename permission
+      summary: Rename an album owned by the account or with rename permission
       parameters:
-        - { name: albumId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - $ref: '#/components/parameters/AlbumId'
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/AlbumRequest' }
       responses:
-        '200': { description: Album renamed., content: { application/json: { schema: { $ref: '#/components/schemas/Album' } } } }
+        '200':
+          description: Album renamed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Album' }
         '400': { $ref: '#/components/responses/ErrorResponse' }
         '401': { $ref: '#/components/responses/ErrorResponse' }
         '404': { $ref: '#/components/responses/ErrorResponse' }
     delete:
       operationId: deleteAlbum
-      summary: Delete an album when the user owns it or has delete permission
-      description: Removes album membership only. Stored pictures remain in the user's library.
+      summary: Delete an album owned by the account or with delete permission
+      description: >
+        Without moveToAlbumId, removes the album and its memberships while
+        leaving picture records and files in the owner's library. With
+        moveToAlbumId, moves the source album's pictures to another owned album
+        and deletes the source album.
       parameters:
-        - { name: albumId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - $ref: '#/components/parameters/AlbumId'
+        - name: moveToAlbumId
+          in: query
+          required: false
+          schema: { type: integer, format: int64 }
       responses:
-        '204': { description: Album deleted; pictures remain stored. }
+        '204': { description: Album deleted. }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
         '401': { $ref: '#/components/responses/ErrorResponse' }
         '404': { $ref: '#/components/responses/ErrorResponse' }
+
   /api/albums/{albumId}/pictures/{pictureId}:
     post:
       operationId: addPictureToAlbum
-      summary: Add an owned picture to an album when the user has add permission
+      summary: Add an owned picture to an album the account can modify
       parameters:
-        - { name: albumId, in: path, required: true, schema: { type: integer, format: int64 } }
-        - { name: pictureId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - $ref: '#/components/parameters/AlbumId'
+        - $ref: '#/components/parameters/PictureId'
       responses:
         '204': { description: Picture added to album. }
         '401': { $ref: '#/components/responses/ErrorResponse' }
         '404': { $ref: '#/components/responses/ErrorResponse' }
     delete:
       operationId: removePictureFromAlbum
-      summary: Remove an owned picture from an album when the user has add permission
+      summary: Remove an owned picture from an album the account can modify
+      description: Removes album membership; the picture remains in the library.
       parameters:
-        - { name: albumId, in: path, required: true, schema: { type: integer, format: int64 } }
-        - { name: pictureId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - $ref: '#/components/parameters/AlbumId'
+        - $ref: '#/components/parameters/PictureId'
       responses:
-        '204': { description: Picture removed from album; picture remains stored. }
+        '204': { description: Picture removed from album. }
         '401': { $ref: '#/components/responses/ErrorResponse' }
         '404': { $ref: '#/components/responses/ErrorResponse' }
-  /api/pictures:
-    get:
-      operationId: listAccessiblePictures
-      summary: List photos owned by or readable to the authenticated user
+
+  /api/pictures/missing:
+    post:
+      operationId: findMissingPictureHashes
+      summary: Find hashes not stored for the authenticated account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hashes]
+              properties:
+                hashes:
+                  type: array
+                  minItems: 1
+                  maxItems: 1000
+                  items:
+                    type: string
+                    pattern: '^[a-fA-F0-9]{64}$'
       responses:
         '200':
-          description: Photo metadata for photos the authenticated user owns or can read through an album permission.
+          description: Hashes missing from this account's library.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [missingHashes]
+                properties:
+                  missingHashes:
+                    type: array
+                    items: { type: string }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+
+  /api/pictures:
+    get:
+      operationId: listPictures
+      summary: List accessible picture metadata
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: size
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 20, maximum: 100 }
+      responses:
+        '200':
+          description: Picture metadata; pagination details are in response headers.
+          headers:
+            X-Total-Count: { schema: { type: integer } }
+            X-Page: { schema: { type: integer } }
+            X-Page-Size: { schema: { type: integer } }
           content:
             application/json:
               schema:
                 type: array
-                items: { $ref: '#/components/schemas/OwnedPicture' }
+                items: { $ref: '#/components/schemas/Picture' }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
         '401': { $ref: '#/components/responses/ErrorResponse' }
     post:
-      operationId: uploadOwnedPicture
-      summary: Upload an original photo with metadata
+      operationId: uploadPicture
+      summary: Upload one JPEG, PNG, or WebP picture
+      description: The server checks file type from its content and verifies a supplied SHA-256 hash.
       requestBody:
         required: true
         content:
@@ -254,48 +305,56 @@ paths:
               properties:
                 file: { type: string, format: binary }
                 filename: { type: string }
-                capturedAt: { type: string, format: date-time, nullable: true }
-                sha256: { type: string, pattern: '^[a-fA-F0-9]{64}$', description: Optional integrity check. }
-                size: { type: integer, minimum: 0, description: Optional integrity check. }
-                mimeType: { type: string, description: Optional content type check. }
-                albumId: { type: string, nullable: true }
+                capturedAt: { type: string, format: date-time }
+                sha256: { type: string, pattern: '^[a-fA-F0-9]{64}$' }
+                size: { type: integer, minimum: 0 }
+                mimeType: { type: string }
+                albumId: { type: integer, format: int64 }
       responses:
         '201':
-          description: Upload stored.
+          description: Picture stored.
+          headers:
+            Location: { schema: { type: string, format: uri-reference } }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/OwnedPicture' }
+              schema: { $ref: '#/components/schemas/Picture' }
         '400': { $ref: '#/components/responses/ErrorResponse' }
         '401': { $ref: '#/components/responses/ErrorResponse' }
-        '413': { description: Request exceeds configured body size. }
+        '413': { $ref: '#/components/responses/ErrorResponse' }
+        '415': { $ref: '#/components/responses/ErrorResponse' }
+
   /api/pictures/{pictureId}:
     get:
-      operationId: downloadPicture
-      summary: Read an original picture the authenticated user may access
+      operationId: loadPicture
+      summary: Read an original picture the account may access
       parameters:
-        - in: path
-          name: pictureId
-          required: true
-          schema: { type: integer, format: int64 }
+        - $ref: '#/components/parameters/PictureId'
       responses:
-        '200': { description: Original image bytes. }
+        '200':
+          description: Original JPEG, PNG, or WebP bytes.
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
         '401': { $ref: '#/components/responses/ErrorResponse' }
         '404': { $ref: '#/components/responses/ErrorResponse' }
     delete:
       operationId: deletePicture
-      summary: Delete an owned picture and its stored file
+      summary: Permanently delete an owned picture and its stored file
       parameters:
-        - { name: pictureId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - $ref: '#/components/parameters/PictureId'
       responses:
         '204': { description: Picture deleted. }
         '401': { $ref: '#/components/responses/ErrorResponse' }
         '404': { $ref: '#/components/responses/ErrorResponse' }
+
   /api/pictures/{pictureId}/albums:
     put:
       operationId: updatePictureAlbumMembership
-      summary: Move or copy an owned picture to an owned album
+      summary: Copy or move an owned picture into an owned album
+      description: For MOVE, a null albumId removes the picture from every album.
       parameters:
-        - { name: pictureId, in: path, required: true, schema: { type: integer, format: int64 } }
+        - $ref: '#/components/parameters/PictureId'
       requestBody:
         required: true
         content:
@@ -305,248 +364,30 @@ paths:
               required: [operation]
               properties:
                 operation: { type: string, enum: [MOVE, COPY] }
-                albumId: { type: integer, format: int64, nullable: true }
+                albumId: { type: [integer, 'null'], format: int64 }
       responses:
         '200':
           description: Updated picture metadata.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/OwnedPicture' }
+              schema: { $ref: '#/components/schemas/Picture' }
         '400': { $ref: '#/components/responses/ErrorResponse' }
         '401': { $ref: '#/components/responses/ErrorResponse' }
         '404': { $ref: '#/components/responses/ErrorResponse' }
-  /api/albums:
+
+  /api/tags:
     get:
-      operationId: listOwnedAlbums
-      summary: List albums owned by the authenticated user
+      operationId: listTags
+      summary: List tags for the authenticated account
       responses:
         '200':
-          description: Albums owned by the authenticated account.
+          description: Tag list.
           content:
             application/json:
               schema:
                 type: array
-                items: { $ref: '#/components/schemas/Album' }
+                items: { $ref: '#/components/schemas/Tag' }
         '401': { $ref: '#/components/responses/ErrorResponse' }
-  /api/v1/health:
-    get:
-      operationId: getServerInfo
-      summary: Validate a server URL and identify the server
-      security: []
-      responses:
-        "200":
-          description: Server is available.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ServerInfo"
-        "500":
-          $ref: "#/components/responses/ErrorResponse"
-
-  /api/v1/auth/login:
-    post:
-      operationId: login
-      summary: Log in and obtain a bearer token
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/LoginRequest"
-      responses:
-        "200":
-          description: Login succeeded.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/LoginResponse"
-        "400":
-          $ref: "#/components/responses/ErrorResponse"
-        "401":
-          $ref: "#/components/responses/ErrorResponse"
-        "500":
-          $ref: "#/components/responses/ErrorResponse"
-
-  /api/v1/pictures/missing:
-    post:
-      operationId: findMissingPictures
-      summary: Find which content hashes are not stored for this user
-      description: >
-        Hashes are lowercase SHA-256 hex digests of the original file bytes,
-        not an edited render or a thumbnail.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/MissingPicturesRequest"
-      responses:
-        "200":
-          description: Hashes not currently stored for the authenticated user.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MissingPicturesResponse"
-        "400":
-          $ref: "#/components/responses/ErrorResponse"
-        "401":
-          $ref: "#/components/responses/ErrorResponse"
-        "500":
-          $ref: "#/components/responses/ErrorResponse"
-
-  /api/v1/pictures:
-    post:
-      operationId: uploadPicture
-      summary: Upload one photo or video with its metadata
-      description: >
-        Send one original file and its JSON metadata as multipart/form-data.
-        The server streams the file and verifies that its SHA-256 matches
-        contentHash. Content hashes are unique per user. Repeating an upload
-        with a hash already stored for that user returns the existing photo,
-        making retries safe if the original response was lost. This milestone
-        uses one request per file; interrupted uploads must be retried from
-        the beginning. There is no API-level upload size limit in this
-        contract, but server and reverse-proxy limits still apply. In
-        particular, nginx's default client_max_body_size is 1 MB and must be
-        raised or disabled for photo and video uploads.
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              required:
-                - file
-                - metadata
-              properties:
-                file:
-                  type: string
-                  format: binary
-                  description: Original photo or video file; these exact bytes are hashed.
-                metadata:
-                  $ref: "#/components/schemas/UploadMetadata"
-            encoding:
-              metadata:
-                contentType: application/json
-      responses:
-        "200":
-          description: This content hash was already stored; existing photo returned.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Picture"
-        "201":
-          description: Photo or video stored.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Picture"
-        "400":
-          $ref: "#/components/responses/ErrorResponse"
-        "401":
-          $ref: "#/components/responses/ErrorResponse"
-        "413":
-          $ref: "#/components/responses/ErrorResponse"
-        "422":
-          $ref: "#/components/responses/ErrorResponse"
-        "500":
-          $ref: "#/components/responses/ErrorResponse"
-
-    get:
-      operationId: listPictures
-      summary: List the authenticated user's photos and videos
-      description: >
-        Pages are ordered by capture date descending, with photos lacking a
-        capture date last and picture ID as a stable tie-breaker.
-      parameters:
-        - name: cursor
-          in: query
-          required: false
-          description: Opaque cursor returned by the previous page.
-          schema:
-            type: string
-        - name: limit
-          in: query
-          required: false
-          description: Maximum number of items in this page.
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 50
-      responses:
-        "200":
-          description: A page of the user's photos and videos.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PicturePage"
-        "400":
-          $ref: "#/components/responses/ErrorResponse"
-        "401":
-          $ref: "#/components/responses/ErrorResponse"
-        "500":
-          $ref: "#/components/responses/ErrorResponse"
-
-  /api/v1/pictures/{pictureId}/thumbnail:
-    get:
-      operationId: downloadThumbnail
-      summary: Download a photo's thumbnail
-      parameters:
-        - $ref: "#/components/parameters/PictureId"
-      responses:
-        "200":
-          description: Thumbnail bytes; Content-Type identifies the image format.
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
-        "401":
-          $ref: "#/components/responses/ErrorResponse"
-        "404":
-          $ref: "#/components/responses/ErrorResponse"
-        "500":
-          $ref: "#/components/responses/ErrorResponse"
-
-  /api/v1/pictures/{pictureId}/original:
-    get:
-      operationId: downloadOriginal
-      summary: Download a photo's or video's original file
-      parameters:
-        - $ref: "#/components/parameters/PictureId"
-      responses:
-        "200":
-          description: Original file bytes; Content-Type identifies the media format.
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
-        "401":
-          $ref: "#/components/responses/ErrorResponse"
-        "404":
-          $ref: "#/components/responses/ErrorResponse"
-        "500":
-          $ref: "#/components/responses/ErrorResponse"
-
-  /api/v1/pictures/{pictureId}:
-    delete:
-      operationId: deletePicture
-      summary: Delete a photo or video from the server
-      description: Deletes the server copy only; it does not delete the local item on the phone.
-      parameters:
-        - $ref: "#/components/parameters/PictureId"
-      responses:
-        "204":
-          description: Server copy deleted.
-        "401":
-          $ref: "#/components/responses/ErrorResponse"
-        "404":
-          $ref: "#/components/responses/ErrorResponse"
-        "500":
-          $ref: "#/components/responses/ErrorResponse"
 
 components:
   securitySchemes:
@@ -554,24 +395,63 @@ components:
       type: http
       scheme: bearer
       bearerFormat: opaque
-
   parameters:
+    AlbumId:
+      name: albumId
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
     PictureId:
       name: pictureId
       in: path
       required: true
-      schema:
-        type: string
-
+      schema: { type: integer, format: int64 }
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
   responses:
     ErrorResponse:
-      description: Request failed. Error responses use the common problem format.
+      description: Request failed.
       content:
-        application/problem+json:
-          schema:
-            $ref: "#/components/schemas/ApiError"
-
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
   schemas:
+    Error:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 1 }
+    LoginResponse:
+      type: object
+      required: [accessToken, tokenType, expiresAt, username, email, role]
+      properties:
+        accessToken: { type: string }
+        tokenType: { type: string }
+        expiresAt: { type: string, format: date-time }
+        username: { type: string }
+        email: { type: string, format: email }
+        role: { type: string, enum: [USER, ADMIN] }
+    RegisterRequest:
+      type: object
+      required: [username, email, password]
+      properties:
+        username: { type: string, minLength: 1 }
+        email: { type: string, format: email }
+        password: { type: string, minLength: 8 }
+    RegisterResponse:
+      type: object
+      required: [username, email]
+      properties:
+        username: { type: string }
+        email: { type: string, format: email }
     AdminUser:
       type: object
       required: [id, username, email, role, createdAt]
@@ -581,303 +461,43 @@ components:
         email: { type: string, format: email }
         role: { type: string, enum: [USER, ADMIN] }
         createdAt: { type: string, format: date-time }
-
-    Album:
+    CreateAdminUserRequest:
       type: object
-      required: [id, name, createdAt]
+      required: [username, email, password, role]
       properties:
-        id: { type: integer, format: int64 }
-        name: { type: string, maxLength: 100 }
-        createdAt: { type: string, format: date-time }
+        username: { type: string, minLength: 1, maxLength: 100 }
+        email: { type: string, format: email, maxLength: 100 }
+        password: { type: string, minLength: 8, maxLength: 256 }
+        role: { type: string, enum: [USER, ADMIN] }
     AlbumRequest:
       type: object
       required: [name]
       properties:
         name: { type: string, minLength: 1, maxLength: 100 }
-    OwnedPicture:
+    Album:
       type: object
-      required: [id, sha256, filename, size, mimeType, albumIds]
+      required: [id, name, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        createdAt: { type: string, format: date-time }
+    Picture:
+      type: object
+      required: [id, sha256, filename, size, albumIds]
       properties:
         id: { type: integer, format: int64 }
         sha256: { type: string }
         filename: { type: string }
-        capturedAt: { type: string, format: date-time, nullable: true }
+        capturedAt: { type: [string, 'null'], format: date-time }
         size: { type: integer, format: int64 }
         mimeType: { type: string }
         albumIds:
           type: array
           items: { type: integer, format: int64 }
-    ServerInfo:
+    Tag:
       type: object
-      required:
-        - name
-        - apiVersion
-        - status
+      required: [id, tagName]
       properties:
-        name:
-          type: string
-          description: Human-readable server name.
-        apiVersion:
-          type: string
-          const: "1"
-          description: Supported API major version.
-        status:
-          type: string
-          const: ok
-
-    LoginRequest:
-      type: object
-      required:
-        - email
-        - password
-      properties:
-        email:
-          type: string
-          format: email
-        password:
-          type: string
-          format: password
-
-    LoginResponse:
-      type: object
-      required:
-        - accessToken
-        - tokenType
-        - expiresAt
-        - username
-        - email
-        - role
-      properties:
-        accessToken:
-          type: string
-        tokenType:
-          type: string
-          const: Bearer
-        expiresAt:
-          type: string
-          format: date-time
-          description: ISO 8601/RFC 3339 expiration time.
-        username: { type: string }
-        email: { type: string, format: email }
-        role: { type: string, enum: [USER, ADMIN] }
-
-    ContentHash:
-      type: string
-      pattern: "^[a-f0-9]{64}$"
-      description: Lowercase hexadecimal SHA-256 digest of the original file bytes.
-
-    MissingPicturesRequest:
-      type: object
-      required:
-        - hashes
-      properties:
-        hashes:
-          type: array
-          minItems: 1
-          maxItems: 1000
-          uniqueItems: true
-          items:
-            $ref: "#/components/schemas/ContentHash"
-
-    MissingPicturesResponse:
-      type: object
-      required:
-        - missingHashes
-      properties:
-        missingHashes:
-          type: array
-          items:
-            $ref: "#/components/schemas/ContentHash"
-
-    UploadMetadata:
-      type: object
-      required:
-        - capturedAt
-        - originalFilename
-        - contentHash
-        - mediaType
-        - width
-        - height
-      properties:
-        capturedAt:
-          type:
-            - string
-            - "null"
-          format: date-time
-          description: ISO 8601/RFC 3339 capture time, or null if unavailable.
-        location:
-          oneOf:
-            - $ref: "#/components/schemas/PictureLocation"
-            - type: "null"
-          description: Omit or set to null when location is unavailable.
-        originalFilename:
-          type: string
-        contentHash:
-          $ref: "#/components/schemas/ContentHash"
-        mediaType:
-          type: string
-          enum:
-            - photo
-            - video
-        width:
-          type: integer
-          minimum: 0
-          description: Pixel width.
-        height:
-          type: integer
-          minimum: 0
-          description: Pixel height.
-        livePhotoPairId:
-          type:
-            - string
-            - "null"
-          description: >
-            Optional opaque identifier shared by the still-image and motion
-            video resources of one Live Photo.
-
-    PictureLocation:
-      type: object
-      required:
-        - latitude
-        - longitude
-      properties:
-        latitude:
-          type: number
-          minimum: -90
-          maximum: 90
-        longitude:
-          type: number
-          minimum: -180
-          maximum: 180
-
-    Picture:
-      type: object
-      required:
-        - id
-        - contentHash
-        - uploadedAt
-        - metadata
-        - thumbnailUrl
-        - originalUrl
-      properties:
-        id:
-          type: string
-        contentHash:
-          $ref: "#/components/schemas/ContentHash"
-        uploadedAt:
-          type: string
-          format: date-time
-          description: ISO 8601/RFC 3339 time the server accepted the upload.
-        metadata:
-          $ref: "#/components/schemas/PictureMetadata"
-        thumbnailUrl:
-          type: string
-          format: uri
-          description: Same-server URL for the authenticated thumbnail route.
-        originalUrl:
-          type: string
-          format: uri
-          description: Same-server URL for the authenticated original route.
-
-    PictureMetadata:
-      type: object
-      required:
-        - capturedAt
-        - originalFilename
-        - mediaType
-        - width
-        - height
-      properties:
-        capturedAt:
-          type:
-            - string
-            - "null"
-          format: date-time
-        location:
-          oneOf:
-            - $ref: "#/components/schemas/PictureLocation"
-            - type: "null"
-        originalFilename:
-          type: string
-        mediaType:
-          type: string
-          enum:
-            - photo
-            - video
-        width:
-          type: integer
-          minimum: 0
-        height:
-          type: integer
-          minimum: 0
-        livePhotoPairId:
-          type:
-            - string
-            - "null"
-
-    PicturePage:
-      type: object
-      required:
-        - items
-        - nextCursor
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/Picture"
-        nextCursor:
-          type:
-            - string
-            - "null"
-          description: Opaque cursor for the next page, or null when complete.
-
-    ApiError:
-      type: object
-      required:
-        - type
-        - title
-        - status
-        - detail
-        - code
-      properties:
-        type:
-          type: string
-          format: uri
-        title:
-          type: string
-        status:
-          type: integer
-        detail:
-          type: string
-        instance:
-          type: string
-        code:
-          type: string
-          description: >
-            Stable machine-readable error code. Use token_expired for an
-            expired bearer token so the client can request login again.
-
-# Later: albums, sharing and permissions, AI features, and end-to-end encryption (E2EE).
-# Wi-Fi-only upload preference is a later iOS client feature, not an API route.
-# Resumable uploads are deferred: this contract accepts one streamed multipart request
-# per file, and an interrupted upload is retried from the beginning.
-#
-# Open questions for the backend developer:
-# 1. This milestone has no refresh route. What long-lived token lifetime should be
-#    issued? The client will treat an expired-token 401 as a re-login-required state
-#    and retain failed uploads so they can be retried after login.
-# 2. There is no API-level upload size cap. What deployment limit, if any, should be
-#    recommended? Ensure the backend and reverse-proxy configuration accept large
-#    streamed bodies; nginx defaults client_max_body_size to 1 MB.
-# 3. Does storing a shared livePhotoPairId on the still and video records meet the
-#    backend's needs, with the client grouping records that share that value?
-# 4. Should repeated uploads with an already-stored per-user hash always return the
-#    existing record, even if the request supplies different metadata?
-# 5. The client must obtain the original bytes before hashing or uploading. For
-#    iCloud-optimized assets this may require downloading from iCloud first; what
-#    user-visible progress, cancellation, and retry behavior should the iOS app use?
-# 6. This contract assumes captures without a capture date are accepted as null and
-#    listed after dated items, and that uploadedAt is the server acceptance time.
-# 7. Thumbnail and original URLs are same-server authenticated URLs; confirm whether
-#    the backend can return absolute URLs or whether clients should resolve paths
-#    against the configured server origin.
+        id: { type: integer }
+        tagName: { type: string }
+        description: { type: [string, 'null'] }

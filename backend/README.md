@@ -39,7 +39,7 @@ Do not commit `.env`. The default development API base URL is
 | `AUTH_BOOTSTRAP_ROLE` | Role assigned to the configured bootstrap account at startup: `USER` (default) or `ADMIN`. |
 | `AUTH_TOKEN_LIFETIME` | Token lifetime as an ISO-8601 duration (default `PT8H`). |
 | `PHOTO_STORAGE_DIRECTORY` | Photo directory in the container (default `/var/lib/photocloud/photos`, backed by the `photo_data` volume). |
-| `PHOTO_MAX_BODY_SIZE` | Maximum request size (default `100M`; raise it for videos). |
+| `PHOTO_MAX_BODY_SIZE` | Maximum request size (default `100M`). |
 | `PHOTO_MAX_SIZE` | Maximum size of one uploaded photo (default `25M`). |
 | `PHOTO_PAGE_SIZE_MAX` | Maximum number of photos returned per page (default `100`). |
 
@@ -141,10 +141,17 @@ the list page-size cap (default `100`).
 - `GET /api` — health response.
 - `GET /api/albums` — authenticated list of albums owned by the current account.
 - `POST /api/albums` — create an album with `{ "name": "..." }`.
-- `DELETE /api/albums/{albumId}` — delete an owned album. Pass
-  `?moveToAlbumId=<id>` to move its pictures to another owned album; without
-  that parameter, pictures are permanently deleted from the server and removed
-  from every album.
+- `PUT /api/albums/{albumId}` — rename an album the account owns or can rename.
+- `DELETE /api/albums/{albumId}` — delete an album the account owns or can
+  delete. Pass
+  `?moveToAlbumId=<id>` to move its pictures to another owned album. Without
+  that parameter, the album and its memberships are removed; the picture files
+  remain in the owner's library.
+- `POST /api/albums/{albumId}/pictures/{pictureId}` — add an owned picture to an
+  album the account owns or can add to.
+- `DELETE /api/albums/{albumId}/pictures/{pictureId}` — remove an owned picture
+  from an album the account owns or can add to. The picture remains in the
+  library.
 - `POST /api/auth/login` — authenticate with email and password; returns a
   bearer token, account identity, and role.
 - `POST /api/auth/register` — register an account with the `USER` role.
@@ -173,6 +180,7 @@ the list page-size cap (default `100`).
   removes the picture from all albums.
 - `DELETE /api/pictures/{pictureId}` — permanently delete a picture owned by
   the authenticated account, including its album links and stored file.
+- `GET /api/tags` — list tags available to the authenticated account.
 
 All picture routes require `Authorization: Bearer <token>`. An optional album ID
 must belong to the authenticated account. The full route list is available at

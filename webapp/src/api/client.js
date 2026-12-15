@@ -26,6 +26,15 @@ export async function login(email, password) {
   return result;
 }
 
+export async function register(username, email, password) {
+  const response = await request("/auth/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, email, password }),
+  });
+  return response.json();
+}
+
 export async function listPictures(page = 1) {
   const response = await request(`/pictures?page=${page}&size=100`);
   const pictures = await response.json();
@@ -36,6 +45,33 @@ export async function listPictures(page = 1) {
 export async function listAlbums() {
   const response = await request("/albums");
   return response.json();
+}
+
+export async function listAdminUsers() {
+  const response = await request("/admin/users");
+  return response.json();
+}
+
+export async function createAdminUser(user) {
+  const response = await request("/admin/users", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(user),
+  });
+  return response.json();
+}
+
+export async function changeAdminUserRole(userId, role) {
+  const response = await request(`/admin/users/${encodeURIComponent(userId)}/role`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role }),
+  });
+  return response.json();
+}
+
+export async function deleteAdminUser(userId) {
+  await request(`/admin/users/${encodeURIComponent(userId)}`, { method: "DELETE" });
 }
 
 export async function findMissingHashes(hashes) {

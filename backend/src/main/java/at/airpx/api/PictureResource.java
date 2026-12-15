@@ -3,15 +3,19 @@ package at.airpx.api;
 import at.airpx.model.error.ErrorResponse;
 import at.airpx.model.picture.HashesRequest;
 import at.airpx.model.picture.PictureDTO;
+import at.airpx.model.picture.UpdatePictureAlbumRequest;
 import at.airpx.workloads.picture.PicturePage;
 import at.airpx.workloads.picture.PictureService;
 import at.airpx.workloads.picture.PictureTooLargeException;
 import at.airpx.workloads.picture.UnsupportedPictureTypeException;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
@@ -78,6 +82,31 @@ public class PictureResource {
                         .type(file.mimeType())
                         .build())
                 .orElseGet(() -> error(Response.Status.NOT_FOUND, "picture not found"));
+    }
+
+    @DELETE
+    @Path("/{pictureId}")
+    public Response delete(@PathParam("pictureId") long pictureId, @Context SecurityContext security) {
+        return pictures.delete(accountId(security), pictureId)
+                ? Response.noContent().build()
+                : error(Response.Status.NOT_FOUND, "picture not found");
+    }
+
+    @PUT
+    @Path("/{pictureId}/albums")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response updateAlbumMembership(
+            @PathParam("pictureId") long pictureId,
+            @Valid @NotNull UpdatePictureAlbumRequest request,
+            @Context SecurityContext security) {
+        try {
+            return pictures.updateAlbumMembership(
+                            accountId(security), pictureId, request.albumId(), request.operation())
+                    .map(picture -> Response.ok(picture).build())
+                    .orElseGet(() -> error(Response.Status.NOT_FOUND, "picture not found"));
+        } catch (IllegalArgumentException exception) {
+            return error(Response.Status.BAD_REQUEST, exception.getMessage());
+        }
     }
 
     @POST

@@ -1,3 +1,7 @@
 package at.airpx.model.auth;
 
-public record LoginResponse(String accessToken, String tokenType, java.time.Instant expiresAt) {}
+import at.airpx.workloads.account.AccountRole;
+import java.time.Instant;
+
+public record LoginResponse(
+        String accessToken, String tokenType, Instant expiresAt, String username, String email, AccountRole role) {}

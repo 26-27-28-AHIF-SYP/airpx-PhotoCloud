@@ -75,9 +75,6 @@ public class AlbumResource {
         } catch (IllegalArgumentException exception) {
             return error(Response.Status.BAD_REQUEST, exception.getMessage());
         }
-        } catch (AlbumNotFoundException exception) {
-            return error(Response.Status.NOT_FOUND, "album not found");
-        }
     }
 
     @POST

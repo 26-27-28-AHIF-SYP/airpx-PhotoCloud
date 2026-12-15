@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Button, Input } from "./ui.jsx";
 
 function AlbumManagementDialog({ dialog, albums, onCancel, onCreate, onDelete }) {
   const [name, setName] = useState("");
@@ -48,7 +49,7 @@ function AlbumManagementDialog({ dialog, albums, onCancel, onCreate, onDelete })
           {dialog.type === "create" ? (
             <label>
               Albumname
-              <input
+              <Input
                 autoFocus
                 maxLength={100}
                 onChange={(event) => setName(event.target.value)}
@@ -60,7 +61,8 @@ function AlbumManagementDialog({ dialog, albums, onCancel, onCreate, onDelete })
             <>
               <label>
                 Was soll mit den Fotos geschehen?
-                <select
+                <Input
+                  as="select"
                   onChange={(event) => setMoveToAlbumId(event.target.value)}
                   value={moveToAlbumId}
                 >
@@ -72,7 +74,7 @@ function AlbumManagementDialog({ dialog, albums, onCancel, onCreate, onDelete })
                         {`${"— ".repeat(item.depth)}${item.name}`}
                       </option>
                     ))}
-                </select>
+                </Input>
               </label>
               <p className="utility-muted">
                 {movingPhotos
@@ -82,15 +84,15 @@ function AlbumManagementDialog({ dialog, albums, onCancel, onCreate, onDelete })
             </>
           )}
           <div className="crud-dialog-actions">
-            <button
+            <Button
               className="detail-action-button secondary"
               disabled={isSaving}
               onClick={onCancel}
               type="button"
             >
               Abbrechen
-            </button>
-            <button
+            </Button>
+            <Button
               className={`detail-action-button ${dialog.type === "delete" ? "danger" : ""}`}
               disabled={isSaving || (dialog.type === "create" && !name.trim())}
               type="submit"
@@ -100,7 +102,7 @@ function AlbumManagementDialog({ dialog, albums, onCancel, onCreate, onDelete })
                 : movingPhotos
                   ? "Fotos verschieben und Album löschen"
                   : "Album löschen"}
-            </button>
+              </Button>
           </div>
         </form>
       </section>

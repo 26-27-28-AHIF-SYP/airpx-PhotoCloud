@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Button, Card, Input } from "../../components/ui.jsx";
 
 function ApiLoginPage({ onLogin, onRegister }) {
   const [email, setEmail] = useState("");
@@ -39,11 +40,7 @@ function ApiLoginPage({ onLogin, onRegister }) {
 
   return (
     <main className="public-home login-page">
-      <header>
-        <a className="public-logo" href="/">airpx<span>cloud</span></a>
-        <a href="/register">Registrieren</a>
-      </header>
-      <form aria-labelledby="login-title" className="login-card setup-card" onSubmit={submit}>
+      <Card as="form" aria-labelledby="login-title" className="login-card setup-card" onSubmit={submit}>
         <span className="login-brand">airpx<span>cloud</span></span>
         <h1 id="login-title">{isRegistering ? "Konto erstellen" : "Bei PhotoCloud anmelden"}</h1>
         <p>
@@ -54,7 +51,7 @@ function ApiLoginPage({ onLogin, onRegister }) {
         {isRegistering && (
           <>
             <label htmlFor="register-username">Nutzername</label>
-            <input
+            <Input
               autoComplete="username"
               id="register-username"
               onChange={(event) => setUsername(event.target.value)}
@@ -64,7 +61,7 @@ function ApiLoginPage({ onLogin, onRegister }) {
           </>
         )}
         <label htmlFor="login-email">E-Mail</label>
-        <input
+        <Input
           id="login-email"
           autoComplete="username"
           onChange={(event) => setEmail(event.target.value)}
@@ -73,7 +70,7 @@ function ApiLoginPage({ onLogin, onRegister }) {
           value={email}
         />
         <label htmlFor="login-password">Passwort</label>
-        <input
+        <Input
           id="login-password"
           autoComplete={isRegistering ? "new-password" : "current-password"}
           minLength={isRegistering ? 8 : undefined}
@@ -85,7 +82,7 @@ function ApiLoginPage({ onLogin, onRegister }) {
         {isRegistering && (
           <>
             <label htmlFor="register-password-confirmation">Passwort wiederholen</label>
-            <input
+            <Input
               id="register-password-confirmation"
               autoComplete="new-password"
               minLength={8}
@@ -98,12 +95,12 @@ function ApiLoginPage({ onLogin, onRegister }) {
         )}
         {message && <p className="login-message" role="status">{message}</p>}
         {error && <p className="login-error" role="alert">{error}</p>}
-        <button className="login-submit" disabled={isSubmitting} type="submit">
+        <Button className="login-submit" disabled={isSubmitting} type="submit">
           {isSubmitting
             ? (isRegistering ? "Konto wird erstellt …" : "Anmeldung läuft …")
             : (isRegistering ? "Registrieren" : "Anmelden")}
-        </button>
-        <button
+        </Button>
+        <Button
           className="login-switch"
           onClick={() => {
             setIsRegistering((registering) => !registering);
@@ -113,10 +110,11 @@ function ApiLoginPage({ onLogin, onRegister }) {
             setPasswordConfirmation("");
           }}
           type="button"
+          variant="text"
         >
           {isRegistering ? "Du hast bereits ein Konto? Anmelden" : "Noch kein Konto? Registrieren"}
-        </button>
-      </form>
+        </Button>
+      </Card>
     </main>
   );
 }

@@ -3,12 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f6f7f5" />
+    <meta name="theme-color" content="#fff7f2" />
     <meta
       name="description"
       content="AirPX PhotoCloud – dein persönliches Foto-Dashboard."
     />
     <title>AirPX PhotoCloud · Dashboard</title>
+    <script>
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem("airpx-photo-cloud-theme") === "dark" ? "dark" : "light";
+      } catch {
+        document.documentElement.dataset.theme = "light";
+      }
+      document.querySelector('meta[name="theme-color"]')?.setAttribute(
+        "content",
+        document.documentElement.dataset.theme === "dark" ? "#191614" : "#fffaf7",
+      );
+    </script>
   </head>
   <body>
     <div id="root"></div>

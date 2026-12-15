@@ -10,13 +10,11 @@ function DashboardLayout({
   pageTitle,
   search,
   onSearchChange,
-  activeView,
   selectedAlbum,
   albums,
   albumsLoading,
   albumsOpen,
   onToggleAlbums,
-  onShowAllPhotos,
   onCreateAlbum,
   onDeleteAlbum,
   onSelectAlbum,
@@ -39,19 +37,17 @@ function DashboardLayout({
     <div className={`app-shell ${isAdminView ? "admin-mode" : ""}`}>
       {!isAdminView && (
         <Sidebar
-          activeView={activeView}
           albumsOpen={albumsOpen}
           albums={albums}
           albumsLoading={albumsLoading}
           onCreateAlbum={onCreateAlbum}
           onDeleteAlbum={onDeleteAlbum}
           onSelectAlbum={onSelectAlbum}
-          onShowAllPhotos={onShowAllPhotos}
           onToggleAlbums={onToggleAlbums}
           selectedAlbum={selectedAlbum}
         />
       )}
-      <main className="main-panel" id="dashboard">
+      <main className="main-panel" id="main-content">
         <TopBar
           isAdmin={isAdminView}
           heading={heading}

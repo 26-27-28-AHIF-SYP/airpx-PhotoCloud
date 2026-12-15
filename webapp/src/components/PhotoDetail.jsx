@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Icon } from "./Icon.jsx";
 import { PhotoImage } from "./PhotoImage.jsx";
+import { Input } from "./ui.jsx";
 import {
   formatBytes,
   getAlbumName,
@@ -81,7 +82,7 @@ function PhotoDetail({
             <form className="photo-title-form" onSubmit={saveTitle}>
               <label htmlFor="photo-title">Fototitel</label>
               <div>
-                <input
+                <Input
                   autoFocus
                   id="photo-title"
                   onChange={(event) => setDraftTitle(event.target.value)}
@@ -143,7 +144,8 @@ function PhotoDetail({
                 <div className="photo-album-actions">
                   <label className="detail-album-select">
                     <span>Zielalbum</span>
-                    <select
+                    <Input
+                      as="select"
                       aria-label="Zielalbum"
                       onChange={(event) => setTargetAlbumId(event.target.value)}
                       value={targetAlbumId}
@@ -155,7 +157,7 @@ function PhotoDetail({
                           {`${"— ".repeat(album.depth)}${album.name}`}
                         </option>
                       ))}
-                    </select>
+                    </Input>
                   </label>
                   <button
                     className="detail-action-button secondary"

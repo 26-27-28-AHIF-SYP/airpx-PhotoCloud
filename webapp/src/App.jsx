@@ -11,11 +11,24 @@ import { PhotoGallery } from "./features/photos/PhotoGallery.jsx";
 import { SharedAlbumsPage } from "./features/photos/SharedAlbumsPage.jsx";
 import { ApiLoginPage } from "./features/auth/ApiLoginPage.jsx";
 import { UtilityPage, pageTitles } from "./features/account/UtilityPage.jsx";
+import { AppLayout } from "./components/AppLayout.jsx";
 import { ApiError, createPhotoCloudApi } from "./services/photoCloudApi.js";
 import { getAlbumName, NO_ALBUM_TARGET } from "./utils/albumUtils.js";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.trim() || "/api";
 const API_SESSION_KEY = "airpx-photo-cloud-session";
+const UI_THEME_KEY = "airpx-photo-cloud-theme";
+
+function readTheme() {
+  if (typeof document !== "undefined" && document.documentElement.dataset.theme) {
+    return document.documentElement.dataset.theme;
+  }
+  try {
+    return window.localStorage.getItem(UI_THEME_KEY) === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
 
 function readApiSession() {
   if (!API_BASE_URL || typeof window === "undefined") return null;
@@ -89,6 +102,8 @@ function flattenAlbums(albums, depth = 0) {
 }
 
 function App() {
+  const [pathname, setPathname] = useState(() => window.location.pathname.replace(/\/$/, "") || "/");
+  const [theme, setTheme] = useState(readTheme);
   const [apiSession, setApiSession] = useState(readApiSession);
   const [apiStatus, setApiStatus] = useState(apiSession ? "loading" : "ready");
   const [apiError, setApiError] = useState("");
@@ -116,6 +131,25 @@ function App() {
   const noticeTimeout = useRef(null);
   const isAdmin = apiSession?.role === "ADMIN";
   const isAdminView = isAdmin && dashboardMode === "admin";
+
+  useEffect(() => {
+    const handlePopState = () => setPathname(window.location.pathname.replace(/\/$/, "") || "/");
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute(
+      "content",
+      theme === "dark" ? "#191614" : "#fffaf7",
+    );
+    try {
+      window.localStorage.setItem(UI_THEME_KEY, theme);
+    } catch {
+      // Keep the selected theme for this page when browser storage is unavailable.
+    }
+  }, [theme]);
 
   const apiClient = useMemo(
     () =>
@@ -162,6 +196,7 @@ function App() {
     const session = await apiClient.login(email, password);
     window.sessionStorage.setItem(API_SESSION_KEY, JSON.stringify(session));
     window.history.replaceState({}, "", "/");
+    setPathname("/");
     setApiSession(session);
     setDashboardMode("user");
     setApiStatus("loading");
@@ -258,6 +293,7 @@ function App() {
     setDashboardMode("user");
     setUtilityPage("");
     setSelectedAlbum(null);
+    setAlbumsOpen(false);
     setSelectedPhoto(null);
     setAlbumFilter("");
     setSearch("");
@@ -359,6 +395,22 @@ function App() {
   const showUserDashboard = () => {
     setDashboardMode("user");
     setUtilityPage("");
+  };
+
+  const handleDashboardNavigation = (destination) => {
+    if (destination === "admin") {
+      showAdminDashboard();
+    } else if (destination === "overview") {
+      showAllPhotos("overview");
+    } else if (destination === "photos") {
+      showAllPhotos("photos");
+    } else if (destination === "albums") {
+      setDashboardMode("user");
+      setUtilityPage("");
+      setAlbumsOpen(true);
+    } else if (destination === "shared") {
+      showAllPhotos("shared");
+    }
   };
 
   const handleCreateAlbum = async (name) => {
@@ -521,10 +573,11 @@ function App() {
     : null;
 
   if (!apiSession) {
-    const publicPath = window.location.pathname.replace(/\/$/, "") || "/";
+    const publicPath = pathname;
+    let publicPage;
     if (publicPath === "/login") {
       if (!isApiConfigured) {
-        return (
+        publicPage = (
           <main className="api-login-shell">
             <section className="api-login-card">
               <p className="detail-kicker">AIRPX PHOTOCLOUD</p>
@@ -537,13 +590,27 @@ function App() {
             </section>
           </main>
         );
+      } else {
+        publicPage = <ApiLoginPage onLogin={handleApiLogin} onRegister={handleApiRegister} />;
       }
-      return <ApiLoginPage onLogin={handleApiLogin} onRegister={handleApiRegister} />;
+    } else if (publicPath === "/register") {
+      publicPage = <RegisterPage />;
+    } else if (publicPath === "/getstarted") {
+      publicPage = <GettingStartedPage />;
+    } else {
+      publicPage = <HomePage loginPath="/login" registerPath="/register" gettingStartedPath="/getstarted" />;
     }
-
-    if (publicPath === "/register") return <RegisterPage loginPath="/login" />;
-    if (publicPath === "/getstarted") return <GettingStartedPage />;
-    return <HomePage loginPath="/login" registerPath="/register" gettingStartedPath="/getstarted/" />;
+    return (
+      <AppLayout
+        mode="public"
+        onNavigate={(nextPath) => setPathname(nextPath.replace(/\/$/, "") || "/")}
+        onThemeChange={() => setTheme((current) => current === "dark" ? "light" : "dark")}
+        pathname={publicPath}
+        theme={theme}
+      >
+        {publicPage}
+      </AppLayout>
+    );
   }
 
   let page;
@@ -644,8 +711,16 @@ function App() {
   }
 
   return (
-    <DashboardLayout
-      activeView={activeView}
+    <AppLayout
+      activeNavigation={utilityPage ? "" : isAdminView ? "admin" : selectedAlbum || albumsOpen ? "albums" : activeView}
+      mode="dashboard"
+      onDashboardNavigate={handleDashboardNavigation}
+      onNavigate={(nextPath) => setPathname(nextPath.replace(/\/$/, "") || "/")}
+      onThemeChange={() => setTheme((current) => current === "dark" ? "light" : "dark")}
+      pathname={pathname}
+      theme={theme}
+    >
+      <DashboardLayout
       albums={albums}
       albumsLoading={apiStatus === "loading"}
       albumsOpen={albumsOpen}
@@ -659,7 +734,6 @@ function App() {
       onShowAdminDashboard={showAdminDashboard}
       onShowUserDashboard={showUserDashboard}
       onSelectAlbum={selectAlbum}
-      onShowAllPhotos={showAllPhotos}
       onToggleAlbums={() => setAlbumsOpen((open) => !open)}
       onUpload={() => uploadInput.current?.click()}
       onUploadSelected={handleUpload}
@@ -683,7 +757,8 @@ function App() {
         onCreate={handleCreateAlbum}
         onDelete={handleDeleteAlbum}
       />
-    </DashboardLayout>
+      </DashboardLayout>
+    </AppLayout>
   );
 }
 

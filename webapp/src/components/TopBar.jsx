@@ -1,5 +1,6 @@
 import React from "react";
 import { Icon } from "./Icon.jsx";
+import { Input } from "./ui.jsx";
 
 function TopBar({
   isAdmin,
@@ -16,7 +17,7 @@ function TopBar({
         {!isAdmin && showSearch && (
           <label className="search-field">
             <Icon name="search" size={18} />
-            <input
+            <Input
               aria-label="Fotos suchen"
               onChange={(event) => onSearchChange(event.target.value)}
               placeholder="Fotos suchen"

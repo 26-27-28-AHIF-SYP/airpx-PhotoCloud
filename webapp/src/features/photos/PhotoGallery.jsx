@@ -1,6 +1,7 @@
 import React from "react";
 import { Icon } from "../../components/Icon.jsx";
 import { PhotoCard } from "../../components/PhotoCard.jsx";
+import { Input } from "../../components/ui.jsx";
 import { FAVORITES_FILTER_VALUE } from "./photoFilters.js";
 
 function PhotoGallery({
@@ -24,7 +25,8 @@ function PhotoGallery({
         {(canToggleFavorite || photoCategories.length > 0) && (
           <label>
             <span>Kategorie</span>
-            <select
+            <Input
+              as="select"
               onChange={(event) => setCategoryFilter(event.target.value)}
               value={categoryFilter}
             >
@@ -39,13 +41,14 @@ function PhotoGallery({
                   {category}
                 </option>
               ))}
-            </select>
+            </Input>
           </label>
         )}
         {allAlbums.length > 0 && (
           <label>
             <span>Album</span>
-            <select
+            <Input
+              as="select"
               onChange={(event) => setAlbumFilter(event.target.value)}
               value={albumFilter}
             >
@@ -56,7 +59,7 @@ function PhotoGallery({
                   {album.name}
                 </option>
               ))}
-            </select>
+            </Input>
           </label>
         )}
         {(categoryFilter || albumFilter) && (

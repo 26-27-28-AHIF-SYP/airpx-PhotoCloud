@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { Icon } from "./Icon.jsx";
+import { Card } from "./ui.jsx";
 
 function AdminSection({ title, description, className = "", defaultOpen = true, badge, id, children }) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   return (
-    <section className={`admin-panel admin-collapsible ${className}`} id={id}>
+    <Card as="section" className={`admin-panel admin-collapsible ${className}`} id={id}>
       <button
         aria-expanded={isOpen}
         className="admin-panel-toggle"
@@ -21,7 +22,7 @@ function AdminSection({ title, description, className = "", defaultOpen = true, 
         <Icon className={isOpen ? "section-chevron expanded" : "section-chevron"} name="chevron" size={16} />
       </button>
       {isOpen && <div className="admin-collapsible-content">{children}</div>}
-    </section>
+    </Card>
   );
 }
 

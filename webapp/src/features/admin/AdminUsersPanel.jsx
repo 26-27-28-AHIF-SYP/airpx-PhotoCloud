@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { AdminSection } from "../../components/AdminSection.jsx";
 import { Icon } from "../../components/Icon.jsx";
+import { Button, Input } from "../../components/ui.jsx";
 
 function AdminUsersPanel({
   actionError,
@@ -68,7 +69,7 @@ function AdminUsersPanel({
       <form className="admin-create-user-form" onSubmit={createUser}>
         <label>
           Nutzername
-          <input
+          <Input
             maxLength={100}
             onChange={(event) => setNewUser((value) => ({ ...value, username: event.target.value }))}
             required
@@ -77,7 +78,7 @@ function AdminUsersPanel({
         </label>
         <label>
           E-Mail
-          <input
+          <Input
             autoComplete="email"
             maxLength={100}
             onChange={(event) => setNewUser((value) => ({ ...value, email: event.target.value }))}
@@ -88,7 +89,7 @@ function AdminUsersPanel({
         </label>
         <label>
           Startpasswort
-          <input
+          <Input
             autoComplete="new-password"
             minLength={8}
             onChange={(event) => setNewUser((value) => ({ ...value, password: event.target.value }))}
@@ -99,17 +100,18 @@ function AdminUsersPanel({
         </label>
         <label>
           Rolle
-          <select
+          <Input
+            as="select"
             onChange={(event) => setNewUser((value) => ({ ...value, role: event.target.value }))}
             value={newUser.role}
           >
             <option value="USER">Nutzer</option>
             <option value="ADMIN">Administrator</option>
-          </select>
+          </Input>
         </label>
-        <button className="detail-action-button" disabled={isCreating} type="submit">
+        <Button className="detail-action-button" disabled={isCreating} type="submit">
           {isCreating ? "Wird angelegt …" : "Nutzer anlegen"}
-        </button>
+        </Button>
       </form>
       {actionError && <p className="form-error" role="alert">{actionError}</p>}
       {status === "loading" ? (

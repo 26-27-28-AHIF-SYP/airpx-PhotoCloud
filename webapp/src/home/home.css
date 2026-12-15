@@ -1,7 +1,6 @@
 .public-home {
-  width: min(100%, 1440px);
+  width: 100%;
   min-height: 100%;
-  margin: 0 auto;
   color: var(--color-text);
   font-family: var(--font-body);
 }

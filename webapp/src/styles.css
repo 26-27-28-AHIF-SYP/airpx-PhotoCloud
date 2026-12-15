@@ -71,8 +71,6 @@ input:focus-visible {
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr) 278px;
   min-height: 100vh;
-  max-width: 1920px;
-  margin: 0 auto;
   background: rgb(255 247 242 / 48%);
 }
 
@@ -3209,8 +3207,6 @@ input:focus-visible {
   display: grid;
   align-content: start;
   gap: 18px;
-  max-width: 980px;
-  margin: 0 auto;
   padding: 8px 26px 36px;
 }
 

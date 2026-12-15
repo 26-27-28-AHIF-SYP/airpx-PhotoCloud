@@ -7,6 +7,9 @@ import at.airpx.workloads.album.Album;
 import at.airpx.workloads.album.AlbumRepository;
 import io.quarkus.runtime.configuration.MemorySize;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.transaction.Status;
+import jakarta.transaction.Synchronization;
+import jakarta.transaction.TransactionSynchronizationRegistry;
 import jakarta.transaction.Transactional;
 import java.io.IOException;
 import java.io.InputStream;
@@ -25,10 +28,12 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.logging.Logger;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
 
 @ApplicationScoped
 public class PictureServiceImpl implements PictureService {
+    private static final Logger LOG = Logger.getLogger(PictureServiceImpl.class);
     private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
     private static final byte[] JPEG_SIGNATURE = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
     private static final byte[] RIFF_SIGNATURE = {'R', 'I', 'F', 'F'};
@@ -44,6 +49,7 @@ public class PictureServiceImpl implements PictureService {
     private final AccountRepository accounts;
     private final AlbumRepository albums;
     private final PictureMapper mapper;
+    private final TransactionSynchronizationRegistry transactionRegistry;
     private final Path directory;
     private final long maxSize;
     private final int pageSizeMax;
@@ -53,6 +59,7 @@ public class PictureServiceImpl implements PictureService {
             AccountRepository accounts,
             AlbumRepository albums,
             PictureMapper mapper,
+            TransactionSynchronizationRegistry transactionRegistry,
             @ConfigProperty(name = "picture.storage.directory", defaultValue = "./data/photos") String directory,
             @ConfigProperty(name = "picture.max-size", defaultValue = "25M") MemorySize maxSize,
             @ConfigProperty(name = "picture.page-size-max", defaultValue = "100") int pageSizeMax) {
@@ -60,6 +67,7 @@ public class PictureServiceImpl implements PictureService {
         this.accounts = accounts;
         this.albums = albums;
         this.mapper = mapper;
+        this.transactionRegistry = transactionRegistry;
         this.directory = Path.of(directory).toAbsolutePath().normalize();
         this.maxSize = maxSize.asLongValue();
         this.pageSizeMax = Math.max(1, pageSizeMax);
@@ -214,12 +222,29 @@ public class PictureServiceImpl implements PictureService {
 
         List<StagedPictureFile> stagedFiles = stageFiles(ownedPictures);
         try {
-            pictures.deleteAllOwned(ownedPictures.stream().map(Picture::getId).toList(), accountId);
+            transactionRegistry.registerInterposedSynchronization(new Synchronization() {
+                @Override
+                public void beforeCompletion() {}
+
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == Status.STATUS_COMMITTED) {
+                        removeStagedFiles(stagedFiles);
+                    } else {
+                        IllegalStateException rollback =
+                                new IllegalStateException("picture deletion transaction rolled back");
+                        restoreFiles(stagedFiles, rollback);
+                        if (rollback.getSuppressed().length > 0) {
+                            LOG.error("Could not restore all picture files after transaction rollback", rollback);
+                        }
+                    }
+                }
+            });
         } catch (RuntimeException exception) {
             restoreFiles(stagedFiles, exception);
             throw exception;
         }
-        removeStagedFiles(stagedFiles);
+        pictures.deleteAllOwned(ownedPictures.stream().map(Picture::getId).toList(), accountId);
     }
 
     private List<StagedPictureFile> stageFiles(List<Picture> picturesToDelete) {
@@ -255,7 +280,10 @@ public class PictureServiceImpl implements PictureService {
             try {
                 Files.deleteIfExists(stagedFile.staged());
             } catch (IOException exception) {
-                throw new UncheckedIOException("picture metadata was deleted but file cleanup failed", exception);
+                LOG.warnf(
+                        exception,
+                        "Could not remove staged picture file %s after committed deletion",
+                        stagedFile.staged());
             }
         }
     }

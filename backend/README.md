@@ -119,7 +119,7 @@ docker compose up -d --build
 ### Operations
 
 - Count uploaded photos:
-  `docker exec -it postgres-db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) FROM photo;"`
+  `docker exec -it postgres-db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) FROM picture;"`
 - Count stored files:
   `docker exec quarkus-app sh -c 'find /var/lib/photocloud/photos -type f | wc -l'`
 - `docker compose down` keeps the data; `docker compose down -v` deletes the

@@ -2,6 +2,7 @@ import React from "react";
 import { ProfileSidebar } from "./ProfileSidebar.jsx";
 import { Sidebar } from "./Sidebar.jsx";
 import { TopBar } from "./TopBar.jsx";
+import { PageTransition } from "./PageTransition.jsx";
 
 function DashboardLayout({
   isAdmin,
@@ -31,6 +32,8 @@ function DashboardLayout({
   profileLabel,
   profileSubtitle,
   notice,
+  pageKey,
+  overlay,
   children,
 }) {
   return (
@@ -65,7 +68,9 @@ function DashboardLayout({
           ref={uploadInput}
           type="file"
         />
-        {children}
+        <PageTransition className="dashboard-page-transition" transitionKey={pageKey}>
+          {children}
+        </PageTransition>
       </main>
       <ProfileSidebar
         hasAdminAccess={isAdmin}
@@ -79,6 +84,7 @@ function DashboardLayout({
         profileLabel={profileLabel}
         profileSubtitle={profileSubtitle}
       />
+      {overlay}
       {notice && (
         <div aria-live="polite" className="toast" role="status">
           {notice}

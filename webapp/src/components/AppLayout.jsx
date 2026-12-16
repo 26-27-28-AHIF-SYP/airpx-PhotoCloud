@@ -1,6 +1,8 @@
 import React from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Icon } from "./Icon.jsx";
-import { Button } from "./ui.jsx";
+import { PageTransition } from "./PageTransition.jsx";
+import { motionDurations, motionEase, motionSprings } from "../motion/motionConfig.js";
 
 const publicNavigation = [
   ["/", "Startseite"],
@@ -22,11 +24,20 @@ function AppLayout({
   pathname,
   activeNavigation,
   theme,
+  transitionKey,
   onThemeChange,
   onDashboardNavigate,
   onNavigate,
 }) {
   const isDashboard = mode === "dashboard";
+  const reduceMotion = useReducedMotion();
+  const [themeFlash, setThemeFlash] = React.useState(null);
+  const hoverProps = reduceMotion ? {} : { whileHover: { y: -1 }, whileTap: { scale: 0.97 } };
+
+  const toggleTheme = () => {
+    setThemeFlash(theme === "dark" ? "light" : "dark");
+    onThemeChange();
+  };
 
   const handleRouteClick = (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
@@ -56,53 +67,90 @@ function AppLayout({
           {isDashboard ? (
             <>
               {dashboardNavigation.map(([key, label, icon]) => (
-                <Button
+                <motion.button
                   aria-current={activeNavigation === key ? "page" : undefined}
-                  className={activeNavigation === key ? "is-active" : ""}
+                  className={`ui-button ui-button--nav ${activeNavigation === key ? "is-active" : ""}`}
                   key={key}
                   onClick={() => onDashboardNavigate(key)}
-                  variant="nav"
+                  type="button"
+                  {...hoverProps}
+                  transition={motionSprings.tactile}
                 >
-                  <Icon name={icon} size={17} />
-                  <span>{label}</span>
-                </Button>
+                  {activeNavigation === key && (
+                    <motion.span aria-hidden="true" className="nav-active-pill" layoutId="active-nav-pill" transition={motionSprings.pill} />
+                  )}
+                  <span className="nav-content"><Icon name={icon} size={17} /><span>{label}</span></span>
+                </motion.button>
               ))}
               {activeNavigation === "admin" && (
-                <Button aria-current="page" className="is-active" onClick={() => onDashboardNavigate("admin")} variant="nav">
-                  <Icon name="settings" size={17} />
-                  <span>Administration</span>
-                </Button>
+                <motion.button aria-current="page" className="ui-button ui-button--nav is-active" onClick={() => onDashboardNavigate("admin")} type="button" {...hoverProps} transition={motionSprings.tactile}>
+                  <motion.span aria-hidden="true" className="nav-active-pill" layoutId="active-nav-pill" transition={motionSprings.pill} />
+                  <span className="nav-content"><Icon name="settings" size={17} /><span>Administration</span></span>
+                </motion.button>
               )}
             </>
           ) : (
             publicNavigation.map(([path, label]) => (
-              <a
+              <motion.a
                 aria-current={pathname === path ? "page" : undefined}
                 className={pathname === path ? "is-active" : ""}
                 href={path}
                 key={path}
+                {...hoverProps}
+                transition={motionSprings.tactile}
               >
-                {label}
-              </a>
+                {pathname === path && (
+                  <motion.span aria-hidden="true" className="nav-active-pill" layoutId="active-nav-pill" transition={motionSprings.pill} />
+                )}
+                <span className="nav-content">{label}</span>
+              </motion.a>
             ))
           )}
         </nav>
-        <Button
+        <motion.button
           aria-label={theme === "dark" ? "Helles Design aktivieren" : "Dunkles Design aktivieren"}
-          className="theme-toggle"
-          onClick={onThemeChange}
+          className="ui-button ui-button--icon theme-toggle"
+          onClick={toggleTheme}
           title={theme === "dark" ? "Helles Design" : "Dunkles Design"}
-          variant="icon"
+          type="button"
+          {...hoverProps}
+          transition={motionSprings.tactile}
         >
-          <Icon name={theme === "dark" ? "sun" : "moon"} size={18} />
+          <AnimatePresence initial={false} mode="wait">
+            <motion.span
+              aria-hidden="true"
+              animate={{ opacity: 1, rotate: 0, scale: 1 }}
+              exit={{ opacity: 0, rotate: reduceMotion ? 0 : 80, scale: reduceMotion ? 1 : 0.7 }}
+              initial={{ opacity: 0, rotate: reduceMotion ? 0 : -80, scale: reduceMotion ? 1 : 0.7 }}
+              key={theme}
+              transition={{ duration: reduceMotion ? 0.12 : motionDurations.standard, ease: motionEase }}
+            >
+              <Icon name={theme === "dark" ? "sun" : "moon"} size={18} />
+            </motion.span>
+          </AnimatePresence>
           <span className="visually-hidden">{theme === "dark" ? "Helles Design" : "Dunkles Design"}</span>
-        </Button>
+        </motion.button>
       </header>
-      <div className="site-content">{children}</div>
+      <div className="site-content">
+        {isDashboard ? children : <PageTransition transitionKey={transitionKey}>{children}</PageTransition>}
+      </div>
       <footer className="site-footer">
         <span>AirPx PhotoCloud</span>
         <span>Deine Fotos, übersichtlich an einem Ort.</span>
       </footer>
+      <AnimatePresence>
+        {themeFlash && (
+          <motion.div
+            aria-hidden="true"
+            className={`theme-crossfade theme-crossfade--${themeFlash}`}
+            animate={{ opacity: 0 }}
+            initial={{ opacity: reduceMotion ? 0.08 : 0.22 }}
+            key={themeFlash}
+            onAnimationComplete={() => setThemeFlash(null)}
+            transition={{ duration: reduceMotion ? 0.12 : 0.32, ease: motionEase }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

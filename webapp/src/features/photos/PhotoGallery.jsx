@@ -1,8 +1,10 @@
 import React from "react";
+import { motion } from "motion/react";
 import { Icon } from "../../components/Icon.jsx";
 import { PhotoCard } from "../../components/PhotoCard.jsx";
 import { Input } from "../../components/ui.jsx";
 import { FAVORITES_FILTER_VALUE } from "./photoFilters.js";
+import { staggerList, staggerItem } from "../../motion/motionConfig.js";
 
 function PhotoGallery({
   pageTitle,
@@ -16,6 +18,7 @@ function PhotoGallery({
   totalPhotoCount,
   onToggleFavorite,
   onOpenPhoto,
+  onUpload,
   loadImage,
   canToggleFavorite = true,
 }) {
@@ -76,7 +79,7 @@ function PhotoGallery({
         )}
       </div>
       {visiblePhotos.length ? (
-        <div className="photo-grid">
+        <motion.div className="photo-grid" variants={staggerList} initial="hidden" animate="visible">
           {visiblePhotos.map((photo) => (
             <PhotoCard
               key={photo.id}
@@ -87,16 +90,18 @@ function PhotoGallery({
               photo={photo}
             />
           ))}
-        </div>
+        </motion.div>
       ) : (
-        <div className="empty-state">
-          <Icon name="photos" size={24} />
-          <strong>
-            {totalPhotoCount === 0
-              ? "Noch keine Fotos hochgeladen"
-              : "Keine Fotos für diese Auswahl"}
-          </strong>
-        </div>
+        <motion.div className="gallery-empty-state" variants={staggerItem}>
+          <span aria-hidden="true" className="gallery-empty-art"><Icon name="photos" size={27} /></span>
+          <strong>{totalPhotoCount === 0 ? "Deine Sammlung wartet auf ihr erstes Foto" : "Keine Fotos für diese Auswahl"}</strong>
+          <p>{totalPhotoCount === 0 ? "Lade ein Bild hoch und deine Sammlung nimmt Gestalt an." : "Passe den Albumfilter an, um weitere Fotos zu entdecken."}</p>
+          {totalPhotoCount === 0 ? (
+            <button className="ui-button" onClick={onUpload} type="button"><Icon name="upload" size={17} /> Foto hinzufügen</button>
+          ) : albumFilter ? (
+            <button className="ui-button ui-button--secondary" onClick={() => setAlbumFilter("")} type="button">Filter zurücksetzen</button>
+          ) : null}
+        </motion.div>
       )}
     </section>
   );

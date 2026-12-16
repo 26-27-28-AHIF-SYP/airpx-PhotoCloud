@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { motionSprings } from "../motion/motionConfig.js";
 
-function PhotoImage({ photo, loadImage, onLoadError, ...imageProps }) {
+function PhotoImage({ photo, loadImage, onLoadError, sharedLayoutId, ...imageProps }) {
   const imageRef = useRef(null);
   const errorHandler = useRef(onLoadError);
   const [source, setSource] = useState(photo.image ?? "");
@@ -53,7 +55,31 @@ function PhotoImage({ photo, loadImage, onLoadError, ...imageProps }) {
     };
   }, [loadImage, photo.id, photo.image]);
 
+  if (sharedLayoutId) {
+    return (
+      <SharedPhotoImage
+        imageProps={imageProps}
+        imageRef={imageRef}
+        sharedLayoutId={sharedLayoutId}
+        source={source}
+      />
+    );
+  }
+
   return <img {...imageProps} ref={imageRef} src={source || undefined} />;
+}
+
+function SharedPhotoImage({ imageProps, imageRef, sharedLayoutId, source }) {
+  const reduceMotion = useReducedMotion();
+  return (
+    <motion.img
+      {...imageProps}
+      layoutId={sharedLayoutId}
+      ref={imageRef}
+      src={source || undefined}
+      transition={reduceMotion ? { duration: 0.12 } : motionSprings.tactile}
+    />
+  );
 }
 
 export { PhotoImage };

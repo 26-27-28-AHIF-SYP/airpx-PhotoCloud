@@ -2,6 +2,7 @@ import HomePage from "./home/HomePage.jsx";
 import RegisterPage from "./home/RegisterPage.jsx";
 import GettingStartedPage from "./home/GettingStartedPage.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { DashboardLayout } from "./components/DashboardLayout.jsx";
 import { AlbumManagementDialog } from "./components/AlbumManagementDialog.jsx";
 import { PhotoDetail } from "./components/PhotoDetail.jsx";
@@ -102,6 +103,7 @@ function flattenAlbums(albums, depth = 0) {
 }
 
 function App() {
+  const reduceMotion = useReducedMotion();
   const [pathname, setPathname] = useState(() => window.location.pathname.replace(/\/$/, "") || "/");
   const [theme, setTheme] = useState(readTheme);
   const [apiSession, setApiSession] = useState(readApiSession);
@@ -314,10 +316,8 @@ function App() {
     setPhotoDimensions((current) => ({ ...current, [photoId]: { width, height } }));
   };
 
-  const handleUpload = (event) => {
-    const input = event.currentTarget;
-    const files = Array.from(input.files ?? []);
-    input.value = "";
+  const handleUploadFiles = (selectedFiles) => {
+    const files = Array.from(selectedFiles ?? []);
     if (!files.length) {
       showNotice("Es wurde keine Datei ausgewählt.");
       return;
@@ -358,6 +358,13 @@ function App() {
         );
       }
     })();
+  };
+
+  const handleUpload = (event) => {
+    const input = event.currentTarget;
+    const files = Array.from(input.files ?? []);
+    input.value = "";
+    handleUploadFiles(files);
   };
 
   const downloadPhoto = async (photo) => {
@@ -562,6 +569,21 @@ function App() {
     !search.trim() &&
     !albumFilter &&
     !selectedPhoto;
+  const dashboardPageKey = apiStatus !== "ready"
+    ? `server-${apiStatus}`
+    : utilityPage
+      ? `utility-${utilityPage}`
+      : isAdminView
+        ? "admin"
+        : selectedPhoto
+          ? `photo-${selectedPhoto.id}`
+          : activeView === "shared" && !search.trim() && !selectedAlbum
+            ? "shared"
+            : showOverview
+              ? "overview"
+              : selectedAlbum
+                ? `album-${selectedAlbum}`
+                : "photos";
   const recentPhotos = photos.slice(0, 4);
   const isApiConfigured = Boolean(API_BASE_URL);
   const profile = apiSession
@@ -607,6 +629,7 @@ function App() {
         onThemeChange={() => setTheme((current) => current === "dark" ? "light" : "dark")}
         pathname={publicPath}
         theme={theme}
+        transitionKey={publicPath}
       >
         {publicPage}
       </AppLayout>
@@ -616,8 +639,22 @@ function App() {
   let page;
   if (apiStatus === "loading") {
     page = (
-      <section className="api-page-state" role="status">
-        Serverdaten werden geladen …
+      <section aria-label="Serverdaten werden geladen" className="api-page-state api-page-state--loading" role="status">
+        <span className="loading-state-label">Deine Fotobibliothek wird vorbereitet …</span>
+        <div aria-hidden="true" className="loading-state-skeletons">
+          {[0, 1, 2].map((item) => (
+            <motion.div
+              animate={reduceMotion ? { opacity: 0.7 } : { opacity: [0.42, 0.82, 0.42] }}
+              className="loading-state-skeleton"
+              key={item}
+              transition={reduceMotion ? undefined : { duration: 1.5, delay: item * 0.12, repeat: Infinity, ease: "easeInOut" }}
+            >
+              <span />
+              <i />
+              <i />
+            </motion.div>
+          ))}
+        </div>
       </section>
     );
   } else if (apiStatus === "error") {
@@ -685,10 +722,15 @@ function App() {
   } else if (showOverview) {
     page = (
       <OverviewPage
+        albumsCount={flatAlbums.length}
         loadImage={apiClient.loadPicture}
         onOpenPhoto={setSelectedPhoto}
         onShowAllPhotos={showAllPhotos}
         onUpload={() => uploadInput.current?.click()}
+        onDropFiles={handleUploadFiles}
+        photoCount={photos.length}
+        storageBytes={photos.reduce((total, photo) => total + (Number(photo.sizeBytes) || 0), 0)}
+        username={profile.username}
         recentPhotos={recentPhotos}
       />
     );
@@ -700,6 +742,7 @@ function App() {
         categoryFilter=""
         loadImage={apiClient.loadPicture}
         onOpenPhoto={setSelectedPhoto}
+        onUpload={() => uploadInput.current?.click()}
         pageTitle={pageTitle}
         photoCategories={[]}
         setAlbumFilter={setAlbumFilter}
@@ -745,18 +788,21 @@ function App() {
       profileSubtitle={profile.email}
       search={search}
       selectedAlbum={selectedAlbum}
+      pageKey={dashboardPageKey}
+      overlay={(
+        <AlbumManagementDialog
+          albums={flatAlbums}
+          dialog={albumDialog}
+          onCancel={() => setAlbumDialog(null)}
+          onCreate={handleCreateAlbum}
+          onDelete={handleDeleteAlbum}
+        />
+      )}
       showSearch={!utilityPage && activeView !== "shared"}
       uploadAccept="image/jpeg,image/png,image/webp"
       uploadInput={uploadInput}
     >
       {page}
-      <AlbumManagementDialog
-        albums={flatAlbums}
-        dialog={albumDialog}
-        onCancel={() => setAlbumDialog(null)}
-        onCreate={handleCreateAlbum}
-        onDelete={handleDeleteAlbum}
-      />
       </DashboardLayout>
     </AppLayout>
   );

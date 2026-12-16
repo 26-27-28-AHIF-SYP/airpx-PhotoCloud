@@ -1,10 +1,19 @@
 import React from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { Icon } from "./Icon.jsx";
 import { PhotoImage } from "./PhotoImage.jsx";
+import { motionSprings, staggerItem } from "../motion/motionConfig.js";
 
 function PhotoCard({ photo, onFavorite, onOpen, loadImage, canToggleFavorite = true }) {
+  const reduceMotion = useReducedMotion();
   return (
-    <article className="photo-card">
+    <motion.article
+      className="photo-card"
+      variants={staggerItem}
+      whileHover={reduceMotion ? undefined : { y: -4, scale: 1.015 }}
+      whileTap={reduceMotion ? undefined : { scale: 0.99 }}
+      transition={motionSprings.tactile}
+    >
       <div className="photo-image-wrap">
         <button aria-label={`Foto ${photo.title} öffnen`} className="photo-image-open" onClick={onOpen} type="button">
           <PhotoImage
@@ -13,6 +22,7 @@ function PhotoCard({ photo, onFavorite, onOpen, loadImage, canToggleFavorite = t
             loadImage={loadImage}
             loading="lazy"
             photo={photo}
+            sharedLayoutId={`photo-image-${photo.id}`}
           />
         </button>
         {canToggleFavorite && (
@@ -40,7 +50,7 @@ function PhotoCard({ photo, onFavorite, onOpen, loadImage, canToggleFavorite = t
           {photo.tags.slice(0, 3).map((tag) => <i key={tag}>{tag}</i>)}
         </span>
       </button>
-    </article>
+    </motion.article>
   );
 }
 

@@ -74,6 +74,7 @@ function PhotoDetail({
             onError={() => setImageError(true)}
             onLoadError={() => setImageError(true)}
             photo={photo}
+            sharedLayoutId={`photo-image-${photo.id}`}
           />
         </div>
         <div className="photo-detail-info">

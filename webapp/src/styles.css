@@ -495,6 +495,11 @@ input:focus-visible {
   font-size: 11px;
 }
 
+.search-field input:focus-visible {
+  outline: 0;
+  outline-offset: 0;
+}
+
 .search-field input::placeholder {
   color: #b99388;
 }

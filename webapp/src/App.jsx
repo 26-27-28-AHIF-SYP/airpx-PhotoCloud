@@ -756,6 +756,7 @@ function App() {
   return (
     <AppLayout
       activeNavigation={utilityPage ? "" : isAdminView ? "admin" : selectedAlbum || albumsOpen ? "albums" : activeView}
+      hasAdminAccess={isAdmin}
       mode="dashboard"
       onDashboardNavigate={handleDashboardNavigation}
       onNavigate={(nextPath) => setPathname(nextPath.replace(/\/$/, "") || "/")}

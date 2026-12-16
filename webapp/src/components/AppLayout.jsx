@@ -23,6 +23,7 @@ function AppLayout({
   mode,
   pathname,
   activeNavigation,
+  hasAdminAccess = false,
   theme,
   transitionKey,
   onThemeChange,
@@ -33,6 +34,7 @@ function AppLayout({
   const reduceMotion = useReducedMotion();
   const [themeFlash, setThemeFlash] = React.useState(null);
   const hoverProps = reduceMotion ? {} : { whileHover: { y: -1 }, whileTap: { scale: 0.97 } };
+  const navMotionProps = reduceMotion ? {} : { whileHover: { opacity: 0.9 } };
 
   const toggleTheme = () => {
     setThemeFlash(theme === "dark" ? "light" : "dark");
@@ -73,7 +75,7 @@ function AppLayout({
                   key={key}
                   onClick={() => onDashboardNavigate(key)}
                   type="button"
-                  {...hoverProps}
+                  {...navMotionProps}
                   transition={motionSprings.tactile}
                 >
                   {activeNavigation === key && (
@@ -82,9 +84,16 @@ function AppLayout({
                   <span className="nav-content"><Icon name={icon} size={17} /><span>{label}</span></span>
                 </motion.button>
               ))}
-              {activeNavigation === "admin" && (
-                <motion.button aria-current="page" className="ui-button ui-button--nav is-active" onClick={() => onDashboardNavigate("admin")} type="button" {...hoverProps} transition={motionSprings.tactile}>
-                  <motion.span aria-hidden="true" className="nav-active-pill" layoutId="active-nav-pill" transition={motionSprings.pill} />
+              {hasAdminAccess && (
+                <motion.button
+                  aria-current={activeNavigation === "admin" ? "page" : undefined}
+                  className={`ui-button ui-button--nav ${activeNavigation === "admin" ? "is-active" : ""}`}
+                  onClick={() => onDashboardNavigate("admin")}
+                  type="button"
+                  {...navMotionProps}
+                  transition={motionSprings.tactile}
+                >
+                  {activeNavigation === "admin" && <motion.span aria-hidden="true" className="nav-active-pill" layoutId="active-nav-pill" transition={motionSprings.pill} />}
                   <span className="nav-content"><Icon name="settings" size={17} /><span>Administration</span></span>
                 </motion.button>
               )}
@@ -96,7 +105,7 @@ function AppLayout({
                 className={pathname === path ? "is-active" : ""}
                 href={path}
                 key={path}
-                {...hoverProps}
+                {...navMotionProps}
                 transition={motionSprings.tactile}
               >
                 {pathname === path && (

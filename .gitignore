@@ -41,6 +41,8 @@ nb-configuration.xml
 
 # Plugin directory
 /.quarkus/cli/plugins/
+# Local agent skills and their helper scripts
+/webapp/.agents/
 # TLS Certificates
 .certs/
 
